@@ -1,0 +1,95 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import { createQueryClient } from '@/lib/query-client';
+
+import { EventDetailView } from '../components/event-detail-view';
+import type { EventDetail, Signup } from '../types';
+
+const ana: Signup = { id: 1, name: 'Ana', email_masked: 'a***@example.com', status: 'confirmed' };
+
+const event: EventDetail = {
+  id: 3,
+  name: 'Founders Breakfast',
+  date: '2027-01-20',
+  capacity: 2,
+  places_left: 1,
+  waitlist_count: 0,
+  is_open: true,
+  confirmed: [ana],
+  waitlist: [],
+};
+
+const fetchMock = jest.fn();
+const client = createQueryClient();
+
+function answer(status: number, body: unknown) {
+  fetchMock.mockResolvedValue({ ok: status < 400, status, json: async () => body });
+}
+
+async function show(changes: Partial<EventDetail> = {}) {
+  await render(
+    <QueryClientProvider client={client}>
+      <EventDetailView event={{ ...event, ...changes }} />
+    </QueryClientProvider>,
+  );
+}
+
+async function signUp(button: string) {
+  await fireEvent.changeText(screen.getByLabelText('Your name'), 'Ben');
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ben@example.com');
+  await fireEvent.press(screen.getByRole('button', { name: button }));
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock;
+});
+
+afterEach(() => client.clear());
+
+test('the button offers the waitlist once the event is full', async () => {
+  await show({ places_left: 0 });
+
+  expect(screen.getByRole('button', { name: 'Join waitlist' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign up' })).toBeNull();
+});
+
+test('the message follows the status from the server, not the places shown', async () => {
+  answer(201, { data: { id: 9, name: 'Ben', email_masked: 'b***@example.com', status: 'waitlisted' } });
+  await show({ places_left: 1 });
+
+  await signUp('Sign up');
+
+  expect(await screen.findByText("You're on the waitlist.")).toBeTruthy();
+});
+
+test('a rejected email is explained under its field and nothing typed is lost', async () => {
+  answer(422, { message: 'Invalid.', errors: { email: ['This email is already signed up for this event.'] } });
+  await show();
+
+  await signUp('Sign up');
+
+  expect(await screen.findByText('This email is already signed up for this event.')).toBeTruthy();
+  expect(screen.getByLabelText('Email').props.value).toBe('ben@example.com');
+});
+
+test('cancelling asks first, then says who was promoted', async () => {
+  answer(200, { data: { cancelled: { ...ana, status: 'cancelled' }, promoted: { ...ana, id: 2, name: 'Chloe' } } });
+  await show();
+
+  await fireEvent.press(screen.getByRole('button', { name: "Cancel Ana's sign-up" }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel sign-up' }));
+
+  expect(
+    await screen.findByText("Ana's sign-up is cancelled. Chloe now has a confirmed place."),
+  ).toBeTruthy();
+});
+
+test('a closed event has no form and no cancel buttons', async () => {
+  await show({ is_open: false });
+
+  expect(screen.queryByLabelText('Email')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});
