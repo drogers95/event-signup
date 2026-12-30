@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Runs the whole project in containers, so the machine needs only Podman (or Docker on Linux).
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+ENGINE=${ENGINE:-$(command -v podman >/dev/null && echo podman || echo docker)}
+IMAGE=localhost/event-signup-toolchain
+API_PORT=${API_PORT:-8000}
+WEB_PORT=${WEB_PORT:-8082}   # not Expo's usual 8081, which other software often holds
+
+tool() { # tool <dir> <command...>
+  local dir=$1 tty=(); shift
+  [ -t 0 ] && [ -t 1 ] && tty=(-it)
+  "$ENGINE" run --rm "${tty[@]}" --network host -v "$PWD:/work" -v event-signup-cache:/root -w "/work/$dir" "$IMAGE" "$@"
+}
+
+service() { # service <name> <dir> <command...>
+  local name=$1 dir=$2; shift 2
+  "$ENGINE" rm -f "event-signup-$name" >/dev/null 2>&1 || true
+  "$ENGINE" run -d --init --name "event-signup-$name" --network host -v "$PWD:/work" -v event-signup-cache:/root \
+    -w "/work/$dir" "${ENV_ARGS[@]}" "$IMAGE" "$@" >/dev/null
+}
+
+start_db() {
+  if ! "$ENGINE" container inspect event-signup-db >/dev/null 2>&1; then
+    # Same settings as docker-compose.yml.
+    "$ENGINE" run -d --name event-signup-db -p 127.0.0.1:5433:5432 \
+      -e POSTGRES_USER=events -e POSTGRES_PASSWORD=events -e POSTGRES_DB=events \
+      -v event-signup-db:/var/lib/postgresql/data \
+      -v "$PWD/docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro" \
+      docker.io/library/postgres:17 >/dev/null
+  else
+    "$ENGINE" start event-signup-db >/dev/null
+  fi
+  # Over TCP: the image's temporary first-run server listens only on a socket.
+  for _ in $(seq 60); do
+    "$ENGINE" exec event-signup-db pg_isready -q -h 127.0.0.1 -U events -d events_test && return
+    sleep 1
+  done
+  echo "Postgres did not start. See: $ENGINE logs event-signup-db" >&2; exit 1
+}
+
+wait_for() { # wait_for <url> <service>
+  for _ in $(seq 90); do
+    curl -sf -m 60 -o /dev/null "$1" && return
+    sleep 1
+  done
+  echo "event-signup-$2 did not answer. See: ./dev logs $2" >&2; exit 1
+}
+
+case ${1:-help} in
+  setup)
+    "$ENGINE" build -t "$IMAGE" -f docker/toolchain.Dockerfile docker
+    start_db
+    [ -f backend/.env ] || cp backend/.env.example backend/.env
+    tool backend composer install --no-interaction
+    grep -q '^APP_KEY=.' backend/.env || tool backend php artisan key:generate
+    tool backend php artisan migrate:fresh --seed
+    tool mobile npm ci
+    echo "Ready. Start it with: ./dev up"
+    ;;
+  up)
+    host=127.0.0.1 api=http://localhost:$API_PORT/api expo_host=--localhost
+    if [ "${2:-}" = --lan ]; then
+      lan=$(ip route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+      host=0.0.0.0 api=http://$lan:$API_PORT/api expo_host=--lan
+    fi
+    start_db
+    # Several workers, so requests really do run in parallel. Workers need --no-reload.
+    ENV_ARGS=(-e PHP_CLI_SERVER_WORKERS=4)
+    service api backend php artisan serve --host="$host" --port="$API_PORT" --no-reload
+    ENV_ARGS=(-e "EXPO_PUBLIC_API_URL=$api")
+    service web mobile npx expo start "$expo_host" --port "$WEB_PORT"
+    echo "Starting. The first page load bundles the app and can take a minute."
+    wait_for "http://localhost:$API_PORT/up" api
+    wait_for "http://localhost:$WEB_PORT/" web
+    echo "App: http://localhost:$WEB_PORT"
+    echo "API: http://localhost:$API_PORT/api/events"
+    if [ -n "${lan:-}" ]; then
+      echo "Phone, same Wi-Fi: open http://$lan:$WEB_PORT, or exp://$lan:$WEB_PORT in Expo Go"
+    fi
+    ;;
+  down)
+    "$ENGINE" rm -f event-signup-web event-signup-api >/dev/null 2>&1 || true
+    "$ENGINE" stop event-signup-db >/dev/null 2>&1 || true
+    ;;
+  reset) start_db; tool backend php artisan migrate:fresh --seed ;;
+  test)
+    start_db
+    tool backend php artisan test
+    tool mobile npm run typecheck
+    tool mobile npm test
+    ;;
+  logs) "$ENGINE" logs -f "event-signup-${2:-api}" ;;
+  api) shift; tool backend "$@" ;;
+  web) shift; tool mobile "$@" ;;
+  *)
+    cat <<'HELP'
+./dev setup      build the toolchain, install packages, create and seed the database
+./dev up         start everything (add --lan to reach it from a phone)
+./dev down       stop everything; data is kept
+./dev reset      put the demo data back
+./dev test       run every test
+./dev logs api   follow a log: api, web or db
+./dev api ...    run a command in backend/, e.g. ./dev api php artisan route:list
+./dev web ...    run a command in mobile/, e.g. ./dev web npm run typecheck
+HELP
+    ;;
+esac
