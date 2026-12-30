@@ -9,7 +9,7 @@ Places left is calculated as capacity minus confirmed rows, never stored, so it 
 
 ## Key decisions
 
-**1. Lock the event row.** Signing up and cancelling each run in a transaction that first locks the event with Laravel's `lockForUpdate()`. Requests for one event queue up; other events are unaffected.
+**1. Lock the event row.** Signing up, cancelling and raising the capacity each run in a transaction that first locks the event with Laravel's `lockForUpdate()`. Requests for one event queue up; other events are unaffected.
 *Rejected:* counting then inserting without a lock, which oversold in my tests; a stored counter, which is a second source of truth and does not cover promotion; Redis, another service for something the database already does.
 Cancelling also re-reads the sign-up after taking the lock. Otherwise two simultaneous cancels would promote two people.
 
@@ -25,6 +25,7 @@ Cancelling also re-reads the sign-up after taking the lock. Otherwise two simult
 **Where the brief was silent**
 
 - *Dates have no time*, as the brief says only "a date". "Today" is decided in UTC.
+- *Capacity can be raised, not lowered.* New places go to the waitlist first, or the next stranger would jump the queue. Lowering it could take a place from someone confirmed.
 - *Past events are closed*, because changing the lists afterwards has no use.
 - *Anyone can cancel anyone*, after a confirmation step, because there is no login. In production this would be a signed link sent by email.
 - *Emails are masked*, because the page is public.

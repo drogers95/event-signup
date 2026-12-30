@@ -44,13 +44,14 @@ Open **http://localhost:8082**. Stop with `./dev down`, and put the demo data ba
 
 1. Open **React Native Workshop**, which has one place left, in two windows. Sign up in both: one is confirmed, the other is waitlisted.
 2. Cancel the confirmed person. The first person waiting is promoted, and the other window catches up within 10 seconds.
-3. Open **Winter Social** to see a closed event.
+3. Open **Founders Breakfast**, which has three people waiting. Choose **Add places** and enter 5: the first two waiting are confirmed.
+4. Open **Winter Social** to see a closed event.
 
 ## How it is organised, and why
 
 | Where | What | Why |
 |---|---|---|
-| `backend/app/Actions` | Signing up and cancelling, one class each | The rules that must never break sit in two short files, and can be tested without HTTP |
+| `backend/app/Actions` | Signing up, cancelling and raising the capacity, one class each | The rules that must never break sit in three short files, and can be tested without HTTP |
 | `backend/app/Http` | Requests, controllers, resources | Laravel's standard split: validate, act, shape the JSON. Resources are also where emails are masked |
 | `mobile/src/app` | Routes only | Expo Router turns every file here into a screen, so other code stays out |
 | `mobile/src/features/events` | Components, types and API hooks | Everything about events is in one place |
@@ -83,7 +84,7 @@ Backend tests use the separate `events_test` database.
 
 ### In a browser
 
-With the app running, `./dev e2e` has two people race for the last place in separate windows, then the winner cancels. It uses a short window and checks that each message is on screen, because an earlier version showed one where nobody would see it. Natively: `cd e2e && npm ci && npx playwright install chromium && npx playwright test`.
+With the app running, `./dev e2e` has two people race for the last place in separate windows, then the winner cancels. It also adds places to a full event. It uses a short window and checks that each message is on screen, because an earlier version showed one where nobody would see it. Natively: `cd e2e && npm ci && npx playwright install chromium && npx playwright test`.
 
 ### Under load
 
@@ -101,8 +102,8 @@ On the same Wi-Fi, run `./dev up --lan` and open the address it prints. Natively
 
 ## Not included
 
-- Login, real emails, editing or deleting events, changing capacity, and pagination were left out on purpose.
+- Login, real emails, editing or deleting events, lowering capacity, and pagination were left out on purpose.
 - The app has been tested in a browser, including at phone width. It has not been run as a native iOS or Android app.
-- With no login, anyone can cancel anyone, after a confirmation step.
+- With no login, anyone can cancel anyone, after a confirmation step, and anyone can add places.
 
 See [DESIGN.md](DESIGN.md) for the main decisions, [AI_USAGE.md](AI_USAGE.md) for how AI was used, and [PLAN.md](PLAN.md) for the original plan. Where they differ, the code and `DESIGN.md` are right.

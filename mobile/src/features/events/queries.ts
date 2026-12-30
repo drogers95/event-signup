@@ -7,6 +7,8 @@ import type {
   CreateEventInput,
   EventDetail,
   EventSummary,
+  RaiseCapacityInput,
+  RaiseCapacityResult,
   Signup,
   SignUpInput,
 } from './types';
@@ -49,6 +51,14 @@ export function useSignUp(eventId: number) {
   return useMutation({
     mutationFn: (body: SignUpInput) =>
       apiRequest<Signup>(`/events/${eventId}/signups`, { method: 'POST', body }),
+    onSettled: useRefreshEvents(),
+  });
+}
+
+export function useRaiseCapacity(eventId: number) {
+  return useMutation({
+    mutationFn: (body: RaiseCapacityInput) =>
+      apiRequest<RaiseCapacityResult>(`/events/${eventId}/raise-capacity`, { method: 'POST', body }),
     onSettled: useRefreshEvents(),
   });
 }

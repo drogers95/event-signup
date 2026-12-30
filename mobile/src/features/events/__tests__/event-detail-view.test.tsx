@@ -102,6 +102,17 @@ test('cancelling asks first, then says who was promoted', async () => {
   expect(screen.queryByText('Sign-up cancelled')).toBeNull();
 });
 
+test('raising the capacity says how many people got a place', async () => {
+  answer(200, { data: { event: { ...event, capacity: 5 }, promoted_count: 2 } });
+  await show();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Add places' }));
+  await fireEvent.changeText(screen.getByLabelText('New number of places'), '5');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save places' }));
+
+  expect(await screen.findByText('There are now 5 places. 2 people moved off the waitlist.')).toBeTruthy();
+});
+
 test('a closed event has no form and no cancel buttons', async () => {
   await show({ is_open: false });
 

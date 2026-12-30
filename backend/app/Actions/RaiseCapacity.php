@@ -24,7 +24,7 @@ final class RaiseCapacity
             // Lowering it could mean taking a place away from someone already confirmed.
             if ($capacity <= $event->capacity) {
                 throw ValidationException::withMessages([
-                    'capacity' => "This event already has {$event->capacity} places. Enter a higher number.",
+                    'capacity' => "Enter a number higher than {$event->capacity}.",
                 ]);
             }
 

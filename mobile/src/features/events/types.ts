@@ -24,3 +24,6 @@ export type EventDetail = EventSummary & { confirmed: Signup[]; waitlist: Signup
 export type CreateEventInput = { name: string; date: string; capacity: string };
 export type SignUpInput = { name: string; email: string };
 export type CancelResult = { cancelled: Signup; promoted: Signup | null };
+// As typed, like CreateEventInput.
+export type RaiseCapacityInput = { capacity: string };
+export type RaiseCapacityResult = { event: EventSummary; promoted_count: number };

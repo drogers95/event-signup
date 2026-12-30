@@ -98,7 +98,7 @@ case ${1:-help} in
     "$ENGINE" run --rm --network host -v "$PWD/e2e:/e2e" -w /e2e \
       -e "API_URL=http://localhost:$API_PORT/api" -e "WEB_URL=http://localhost:$WEB_PORT" \
       mcr.microsoft.com/playwright:v1.61.0-noble sh -c 'npm ci --silent && npx playwright test'
-    echo "This added two events. ./dev reset puts the demo data back."
+    echo "This added a few test events. ./dev reset puts the demo data back."
     ;;
   load)
     start_db

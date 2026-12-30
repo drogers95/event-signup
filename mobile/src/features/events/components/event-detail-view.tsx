@@ -10,6 +10,7 @@ import { formatEventDate } from '@/lib/format-date';
 import { availabilityLabel } from '../availability';
 import { useCancelSignup } from '../queries';
 import type { CancelResult, EventDetail, Signup } from '../types';
+import { RaiseCapacityForm } from './raise-capacity-form';
 import { SignUpForm } from './sign-up-form';
 import { SignupList } from './signup-list';
 
@@ -74,6 +75,8 @@ export function EventDetailView({ event }: { event: EventDetail }) {
           {availabilityLabel(event)} · Capacity {event.capacity}
         </ThemedText>
       </View>
+
+      {event.is_open ? <RaiseCapacityForm eventId={event.id} /> : null}
 
       {event.is_open ? (
         <SignUpForm event={event} onSubmit={() => setSignedUp(null)} onSignedUp={setSignedUp} />
