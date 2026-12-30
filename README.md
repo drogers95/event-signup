@@ -66,4 +66,4 @@ On the same Wi-Fi, run `./dev up --lan` and open the address it prints. Natively
 - The app has been tested in a browser, including at phone width. It has not been run as a native iOS or Android app.
 - With no login, anyone can cancel anyone, after a confirmation step.
 
-See [DESIGN.md](DESIGN.md) for the decisions, [AI_USAGE.md](AI_USAGE.md) for how AI was used, and [PLAN.md](PLAN.md) for the original plan.
+See [DESIGN.md](DESIGN.md) for the decisions and [PLAN.md](PLAN.md) for the original plan.
