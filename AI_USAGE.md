@@ -1,35 +1,47 @@
-# AI usage
+# AI usage and methodology
 
 ## Tools
 
-- **Claude** wrote the plan, [PLAN.md](PLAN.md), before the build.
-- **Claude Code** (Claude Opus 5.6) wrote the code, tests and documents in this repository from that plan, and ran it locally.
+- **Claude** turned the brief into a plan, [PLAN.md](PLAN.md).
+- **Claude Code** (Claude Opus 5.6) wrote the code, tests and documents from that plan, ran everything locally, and tested it in Chrome through the Claude extension.
 
 ## Workflow
 
-The plan set the scope, rules, schema and build order. Claude Code followed it step by step, running the tests before each commit. The commits are the real, unsquashed history.
+1. The brief went to Claude, which wrote the plan: scope, rules, schema, API and build order.
+2. Claude Code built it one step at a time, running tests before committing. The history is real and unsquashed.
+3. A fresh clone was set up from the README and tested from an empty database.
+4. The app was tested by hand in Chrome, then checked against the original brief. Both led to fixes.
 
 ## Key prompts
 
 > Can you create an in depth plan file to create this from scratch (use similar structure to current [name removed] react app using expo please?)
 
-> I have a plan file I need you to implement as a project on my PC [...] can you advise how you would implement this and how to make it run locally on my machine for me to test it?
+Result: `PLAN.md`, which set the design. The places where it was wrong are listed below.
 
-## Where the plan was wrong or changed
+> I have a plan file I need you to implement as a project on my PC, see file: /home/deck/Downloads/orca_share_media1798620540554_7543961327728319349.md can you advise how you would implement this and how to make it run locally on my machine for me to test it? I've created a new folder: /home/deck/Documents/Projects please create it here
 
-- **Benchmark.** The plan said 10,000 sign-ups took 8.9 seconds. Measured here it was about 36 seconds, so `DESIGN.md` uses that figure and a more cautious conclusion.
-- **Lock test.** The plan's version passed on any database error. Ours checks for Postgres's own "lock not available" code, and cancelling has a lock test too.
-- **Email matching.** Moved into the sign-up action, so it does not depend on the request class.
-- **Offline.** TanStack Query pauses requests when the browser is offline, which would have hidden the error message. That is switched off.
-- **Theme file.** Its CSS import broke Jest, so it moved to the root layout.
+Result: the application, and the `./dev` script that runs it without PHP or Node installed.
 
-## Verification
+> please ensure all functionality is working as expected, if not fix it. This is the original spec from the company, ensure the project hits its criteria please!
 
-- `lockForUpdate()` removed: all 4 concurrency tests failed, 3 runs out of 3. One race confirmed 17 people for 1 place.
-- `refresh()` removed from cancelling: 2 tests failed.
-- Both restored: all 15 tests written by then passed, 5 runs out of 5.
-- Claude Code drove the full flow in a real browser: creating an event, two windows racing for the last place, cancelling and promotion, a closed event, unknown events, and an unreachable server.
+Result: a check against the brief, clearer sign-up and cancel messages, and these documents matched to your outlines.
 
 ## What I did myself
 
-_To be completed._
+- Chose Expo, and an existing React app's structure as the model.
+- Had the plan written before any code, then directed the build from it.
+- Asked for testing in a real browser and a check against the original brief, rather than relying on automated tests.
+
+## Verification
+
+**How it was checked**
+
+- With `lockForUpdate()` removed, all 4 concurrency tests failed, 3 runs out of 3. One race confirmed 17 people for 1 place. With it restored, they passed 5 runs out of 5.
+- With `refresh()` removed from cancelling, 2 tests failed.
+- The full flow was run in a browser, including two windows racing for the last place.
+
+**What the AI got wrong**
+
+- **A benchmark.** The plan said 10,000 sign-ups took 8.9 seconds. Measured on this machine it was about 36, which changed the scaling answer in `DESIGN.md`.
+- **Messages nobody would see.** After a cancellation, the news of who was promoted appeared off screen at the top of the page. Automated tests passed because the text existed. Testing by hand caught it.
+- **A weak test.** The plan's lock test passed on any database error. It now checks for Postgres's own "lock not available" code.

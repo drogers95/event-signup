@@ -10,9 +10,14 @@ import { formErrors } from '../form-errors';
 import { useSignUp } from '../queries';
 import type { EventDetail, Signup } from '../types';
 
-type SignUpFormProps = { event: EventDetail; onSignedUp: (signup: Signup) => void };
+type SignUpFormProps = {
+  event: EventDetail;
+  /** A new attempt has started, so any earlier message is out of date. */
+  onSubmit: () => void;
+  onSignedUp: (signup: Signup) => void;
+};
 
-export function SignUpForm({ event, onSignedUp }: SignUpFormProps) {
+export function SignUpForm({ event, onSubmit, onSignedUp }: SignUpFormProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const signUp = useSignUp(event.id);
@@ -20,6 +25,7 @@ export function SignUpForm({ event, onSignedUp }: SignUpFormProps) {
 
   const submit = () => {
     if (signUp.isPending) return;
+    onSubmit();
     signUp.mutate(
       { name, email },
       {
@@ -36,7 +42,6 @@ export function SignUpForm({ event, onSignedUp }: SignUpFormProps) {
 
   return (
     <View style={styles.form}>
-      {errors.form ? <Notice tone="danger" message={errors.form} /> : null}
       <TextField
         label="Your name"
         value={name}
@@ -56,6 +61,7 @@ export function SignUpForm({ event, onSignedUp }: SignUpFormProps) {
         maxLength={255}
         onSubmitEditing={submit}
       />
+      {errors.form ? <Notice tone="danger" message={errors.form} /> : null}
       <Button label={signUp.isPending ? 'Sending…' : label} disabled={signUp.isPending} onPress={submit} />
     </View>
   );

@@ -32,7 +32,6 @@ export function CreateEventForm({ onCreated, onClose }: CreateEventFormProps) {
 
   return (
     <View style={[styles.form, { borderColor: theme.border }]}>
-      {errors.form ? <Notice tone="danger" message={errors.form} /> : null}
       <TextField label="Event name" value={name} onChangeText={setName} error={errors.field('name')} maxLength={120} />
       <DateField label="Date" value={date} onChange={setDate} error={errors.field('date')} />
       <TextField
@@ -43,6 +42,7 @@ export function CreateEventForm({ onCreated, onClose }: CreateEventFormProps) {
         inputMode="numeric"
         onSubmitEditing={submit}
       />
+      {errors.form ? <Notice tone="danger" message={errors.form} /> : null}
       <View style={styles.actions}>
         <Button
           label={createEvent.isPending ? 'Creating…' : 'Create event'}

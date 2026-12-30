@@ -13,7 +13,8 @@ import type { CancelResult, EventDetail, Signup } from '../types';
 import { SignUpForm } from './sign-up-form';
 import { SignupList } from './signup-list';
 
-type Message = { tone: 'success' | 'warning' | 'danger'; text: string };
+type Message = { tone: 'success' | 'warning'; text: string };
+type Result = { title: string; message: string };
 
 function signedUpMessage(signup: Signup, event: EventDetail): Message {
   // The server decides the status: the last place may have gone while the person was typing.
@@ -28,29 +29,36 @@ function signedUpMessage(signup: Signup, event: EventDetail): Message {
   };
 }
 
-function cancelledMessage({ cancelled, promoted }: CancelResult): Message {
-  const text = `${cancelled.name}'s sign-up is cancelled.`;
-  return { tone: 'success', text: promoted ? `${text} ${promoted.name} now has a confirmed place.` : text };
+function cancelledResult({ cancelled, promoted }: CancelResult): Result {
+  const message = `${cancelled.name}'s sign-up is cancelled.`;
+  return {
+    title: 'Sign-up cancelled',
+    message: promoted ? `${message} ${promoted.name} now has a confirmed place.` : message,
+  };
 }
 
 export function EventDetailView({ event }: { event: EventDetail }) {
   const [signedUp, setSignedUp] = useState<Signup | null>(null);
   const [toCancel, setToCancel] = useState<Signup | null>(null);
-  const [cancelMessage, setCancelMessage] = useState<Message | null>(null);
+  const [cancelResult, setCancelResult] = useState<Result | null>(null);
   const cancelSignup = useCancelSignup();
 
-  const message = signedUp ? signedUpMessage(signedUp, event) : cancelMessage;
+  const message = signedUp ? signedUpMessage(signedUp, event) : null;
 
   const confirmCancel = () => {
     if (!toCancel || cancelSignup.isPending) return;
     cancelSignup.mutate(toCancel.id, {
-      onSuccess: (result) => setCancelMessage(cancelledMessage(result)),
-      onError: (error) => setCancelMessage({ tone: 'danger', text: error.message }),
-      onSettled: () => {
+      onSuccess: (result) => {
         setSignedUp(null);
-        setToCancel(null);
+        setCancelResult(cancelledResult(result));
       },
+      onError: (error) => setCancelResult({ title: 'Not cancelled', message: error.message }),
     });
+  };
+
+  const closeDialog = () => {
+    setToCancel(null);
+    setCancelResult(null);
   };
 
   const onCancel = event.is_open ? setToCancel : undefined;
@@ -67,13 +75,13 @@ export function EventDetailView({ event }: { event: EventDetail }) {
         </ThemedText>
       </View>
 
-      {message ? <Notice tone={message.tone} message={message.text} /> : null}
-
       {event.is_open ? (
-        <SignUpForm event={event} onSignedUp={setSignedUp} />
+        <SignUpForm event={event} onSubmit={() => setSignedUp(null)} onSignedUp={setSignedUp} />
       ) : (
         <ThemedText>This event has already taken place, so the lists can no longer change.</ThemedText>
       )}
+
+      {message ? <Notice tone={message.tone} message={message.text} /> : null}
 
       <SignupList title="Confirmed" emptyText="Nobody has signed up yet." signups={event.confirmed} onCancel={onCancel} />
       <SignupList title="Waitlist" emptyText="Nobody is waiting." signups={event.waitlist} numbered onCancel={onCancel} />
@@ -85,7 +93,8 @@ export function EventDetailView({ event }: { event: EventDetail }) {
         confirmLabel={cancelSignup.isPending ? 'Cancelling…' : 'Cancel sign-up'}
         busy={cancelSignup.isPending}
         onConfirm={confirmCancel}
-        onClose={() => setToCancel(null)}
+        result={cancelResult}
+        onClose={closeDialog}
       />
     </>
   );

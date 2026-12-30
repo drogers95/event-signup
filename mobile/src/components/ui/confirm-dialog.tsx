@@ -12,6 +12,8 @@ type ConfirmDialogProps = {
   message: string;
   confirmLabel: string;
   busy?: boolean;
+  /** Once set, the question is replaced by the outcome, so it is seen wherever the page is scrolled. */
+  result?: { title: string; message: string } | null;
   onConfirm: () => void;
   onClose: () => void;
 };
@@ -21,16 +23,22 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   const theme = useTheme();
 
   return (
-    <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onClose}>
+    <Modal visible={props.visible} transparent animationType="none" onRequestClose={props.onClose}>
       <View style={styles.backdrop}>
         <View style={[styles.dialog, { backgroundColor: theme.background, borderColor: theme.border }]}>
           <ThemedText accessibilityRole="header" style={styles.title}>
-            {props.title}
+            {props.result?.title ?? props.title}
           </ThemedText>
-          <ThemedText>{props.message}</ThemedText>
+          <ThemedText accessibilityLiveRegion="polite">{props.result?.message ?? props.message}</ThemedText>
           <View style={styles.actions}>
-            <Button label="Go back" variant="secondary" onPress={props.onClose} />
-            <Button label={props.confirmLabel} variant="danger" disabled={props.busy} onPress={props.onConfirm} />
+            {props.result ? (
+              <Button label="Done" onPress={props.onClose} />
+            ) : (
+              <>
+                <Button label="Go back" variant="secondary" onPress={props.onClose} />
+                <Button label={props.confirmLabel} variant="danger" disabled={props.busy} onPress={props.onConfirm} />
+              </>
+            )}
           </View>
         </View>
       </View>

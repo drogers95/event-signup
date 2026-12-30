@@ -64,6 +64,19 @@ test('the message follows the status from the server, not the places shown', asy
   expect(await screen.findByText("You're on the waitlist.")).toBeTruthy();
 });
 
+test('a new attempt clears the message from the last one', async () => {
+  answer(201, { data: { id: 9, name: 'Ben', email_masked: 'b***@example.com', status: 'waitlisted' } });
+  await show();
+  await signUp('Sign up');
+  await screen.findByText("You're on the waitlist.");
+
+  answer(422, { message: 'Invalid.', errors: { email: ['This email is already signed up for this event.'] } });
+  await signUp('Sign up');
+
+  await screen.findByText('This email is already signed up for this event.');
+  expect(screen.queryByText("You're on the waitlist.")).toBeNull();
+});
+
 test('a rejected email is explained under its field and nothing typed is lost', async () => {
   answer(422, { message: 'Invalid.', errors: { email: ['This email is already signed up for this event.'] } });
   await show();
@@ -85,6 +98,8 @@ test('cancelling asks first, then says who was promoted', async () => {
   expect(
     await screen.findByText("Ana's sign-up is cancelled. Chloe now has a confirmed place."),
   ).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.queryByText('Sign-up cancelled')).toBeNull();
 });
 
 test('a closed event has no form and no cancel buttons', async () => {

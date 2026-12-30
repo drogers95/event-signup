@@ -3,7 +3,7 @@
 ## Data model
 
 - `events`: name, date, capacity.
-- `signups`: event, name, email, status (`confirmed`, `waitlisted` or `cancelled`), `promoted_at`, `cancelled_at`.
+- `signups`: belongs to one event, which has many. Holds name, email, status (`confirmed`, `waitlisted` or `cancelled`), `promoted_at`, `cancelled_at`.
 
 Places left is calculated as capacity minus confirmed rows, never stored, so it cannot drift. The waitlist is ordered by `id`: rows are inserted while the event is locked, so id order is queue order, whereas `created_at` can tie.
 
@@ -22,7 +22,14 @@ Cancelling also re-reads the sign-up after taking the lock. Otherwise two simult
 **4. Expo, web first.** It is React with TypeScript, and one codebase covers browser and phone. The structure follows Expo's default template: thin routes in `src/app`, with the feature in its own folder. TanStack Query handles server state.
 *Rejected:* a Vite single-page app, which is simpler but browser only.
 
-**Smaller choices.** Dates have no time, as in the brief. Past events are closed. Emails are masked because the page is public. Cancelling twice succeeds and does nothing. PostgreSQL rather than SQLite, where `lockForUpdate()` has no effect.
+**Where the brief was silent**
+
+- *Dates have no time*, as the brief says only "a date". This also avoids time zones.
+- *Past events are closed*, because changing the lists afterwards has no use.
+- *Anyone can cancel anyone*, after a confirmation step, because there is no login. In production this would be a signed link sent by email.
+- *Emails are masked*, because the page is public.
+- *Cancelling twice succeeds and does nothing*, so a double tap cannot promote two people.
+- *PostgreSQL, not SQLite*, where `lockForUpdate()` has no effect.
 
 ## How it would grow
 
