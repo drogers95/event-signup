@@ -20,11 +20,11 @@ Cancelling also re-reads the sign-up after taking the lock. Otherwise two simult
 *Rejected:* deleting rows; a plain unique index, which would stop people rejoining.
 
 **4. Expo, web first.** It is React with TypeScript, and one codebase covers browser and phone. The structure follows Expo's default template: thin routes in `src/app`, with the feature in its own folder. TanStack Query handles server state.
-*Rejected:* a Vite single-page app, which is simpler but browser only.
+*Rejected:* a Vite single-page app, which is simpler but browser only. The cost here is a larger toolchain.
 
 **Where the brief was silent**
 
-- *Dates have no time*, as the brief says only "a date". This also avoids time zones.
+- *Dates have no time*, as the brief says only "a date". "Today" is decided in UTC.
 - *Past events are closed*, because changing the lists afterwards has no use.
 - *Anyone can cancel anyone*, after a confirmation step, because there is no login. In production this would be a signed link sent by email.
 - *Emails are masked*, because the page is public.

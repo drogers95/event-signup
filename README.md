@@ -8,7 +8,7 @@ Laravel 13 API, PostgreSQL 17, and an Expo (React Native, TypeScript) client. **
 
 ### With PHP and Node installed
 
-You need PHP 8.3+ with `pdo_pgsql`, Composer, Node 24 and Docker.
+You need PHP 8.3+ with `pdo_pgsql`, Composer, Node 22.13+ or 24.3+, and Docker.
 
 ```bash
 docker compose up -d --wait       # PostgreSQL on port 5433
@@ -46,15 +46,40 @@ Open **http://localhost:8082**. Stop with `./dev down`, and put the demo data ba
 2. Cancel the confirmed person. The first person waiting is promoted, and the other window catches up within 10 seconds.
 3. Open **Winter Social** to see a closed event.
 
+## How it is organised, and why
+
+| Where | What | Why |
+|---|---|---|
+| `backend/app/Actions` | Signing up and cancelling, one class each | The rules that must never break sit in two short files, and can be tested without HTTP |
+| `backend/app/Http` | Requests, controllers, resources | Laravel's standard split: validate, act, shape the JSON. Resources are also where emails are masked |
+| `mobile/src/app` | Routes only | Expo Router turns every file here into a screen, so other code stays out |
+| `mobile/src/features/events` | Components, types and API hooks | Everything about events is in one place |
+| `mobile/src/components/ui` | Buttons, fields, dialog | Know nothing about events, so they can be reused |
+
+The client does not repeat the server's validation. It sends what was typed and shows what comes back, so there is one set of rules.
+
+An open event page refreshes every 10 seconds. That is enough to see the waitlist move, without running a WebSocket server.
+
 ## Tests
 
 ```bash
 ./dev test                                        # everything
-cd backend && php artisan test                    # or natively: API, rules and concurrency
-cd mobile && npm run typecheck && npm test        # client
 ```
 
-Backend tests use the separate `events_test` database. `tests/Concurrency` starts 20 real PHP processes at the same moment.
+Or natively:
+
+```bash
+cd backend && php artisan test                    # rules, API and concurrency
+cd mobile && npm run typecheck && npm run lint && npm test
+```
+
+Most tests are on the backend, because that is where a mistake would oversell an event.
+
+- `tests/Feature` covers the rules and every endpoint.
+- `tests/Concurrency` starts 20 real PHP processes at the same moment. A single-process test cannot show a race. These tests fail if the lock is removed.
+- The client tests check that messages follow the server's answer, not what the page showed before.
+
+Backend tests use the separate `events_test` database. [CI](.github/workflows/ci.yml) follows this README on a clean machine, using PHP 8.3, the oldest version supported.
 
 ## On a phone
 
@@ -66,4 +91,4 @@ On the same Wi-Fi, run `./dev up --lan` and open the address it prints. Natively
 - The app has been tested in a browser, including at phone width. It has not been run as a native iOS or Android app.
 - With no login, anyone can cancel anyone, after a confirmation step.
 
-See [DESIGN.md](DESIGN.md) for the decisions and [PLAN.md](PLAN.md) for the original plan.
+See [DESIGN.md](DESIGN.md) for the main decisions, [AI_USAGE.md](AI_USAGE.md) for how AI was used, and [PLAN.md](PLAN.md) for the original plan. Where they differ, the code and `DESIGN.md` are right.
