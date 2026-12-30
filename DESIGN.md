@@ -10,7 +10,7 @@ Places left is calculated as capacity minus confirmed rows, never stored, so it 
 ## Key decisions
 
 **1. Lock the event row.** Signing up and cancelling each run in a transaction that first locks the event with Laravel's `lockForUpdate()`. Requests for one event queue up; other events are unaffected.
-*Rejected:* counting then inserting without a lock, which oversold in our tests; a stored counter, which is a second source of truth and does not cover promotion; Redis, another service for something the database already does.
+*Rejected:* counting then inserting without a lock, which oversold in my tests; a stored counter, which is a second source of truth and does not cover promotion; Redis, another service for something the database already does.
 Cancelling also re-reads the sign-up after taking the lock. Otherwise two simultaneous cancels would promote two people.
 
 **2. One table with a status.** Promotion is a single update, and nobody can be on both lists.
@@ -33,19 +33,21 @@ Cancelling also re-reads the sign-up after taking the lock. Otherwise two simult
 
 ## How it would grow
 
-**10,000 sign-ups in the first minute.** That averages 170 a second. Measured with `./dev load`, on one handheld PC running everything:
+**10,000 sign-ups in the first minute.** I measured it, found that opening a database connection for every request was the biggest cost, and fixed that. The next limit is reading the event page, then the lock.
 
-| | Per second | 10,000 take |
+| On one handheld PC, using `./dev load` | Per second | 10,000 take |
 |---|---|---|
 | Whole API, first version | 140 | 72 s |
 | Whole API, tuned | 216 to 237 | 42 to 46 s |
 | The lock alone, in raw SQL | 275 | 36 s |
 
-Every run confirmed exactly 500 of 500 places and lost nobody. The largest gain came from keeping database connections open between requests; caching Laravel's config and routes added a little. A sharp opening peak would still queue, so what comes next is:
+Every run confirmed exactly 500 of 500 places and lost nobody. A sharp opening peak would still queue. To improve it further, in this order:
 
-1. *Reading.* With 10,000 people the event page is 829 KB, and each open page reloads it every 10 seconds. Send the counts and one page of names, and cache the list.
-2. *More web servers*, with a connection pooler and rate limiting.
-3. *The lock*, which is the ceiling for one event. Accept requests into a queue per event and answer "pending". Turning off Postgres's `synchronous_commit` would also raise it, but a crash could lose confirmed places.
+1. *Make the event page smaller.* With 10,000 people it is 829 KB, and each open page reloads it every 10 seconds. Send the counts and one page of names, and cache the event list.
+2. *Add web servers*, with a connection pooler and rate limiting.
+3. *Queue sign-ups per event* and answer "pending", once the lock is the limit. This comes last because people would no longer get an instant answer.
+
+I rejected turning off Postgres's `synchronous_commit`. It is faster, but a crash could lose confirmed places.
 
 **Paid tickets.** Add a `pending_payment` status that holds a place until it expires, and confirm it from an idempotent payment webhook. Offer a freed place for a limited time rather than confirming it automatically.
 
