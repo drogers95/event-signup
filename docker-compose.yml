@@ -8,3 +8,10 @@ services:
     ports: ["5433:5432"]
     volumes:
       - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    # Lets `docker compose up --wait` return only once both databases accept connections.
+    # Over TCP, because the image's temporary first-run server listens only on a socket.
+    healthcheck:
+      test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "events", "-d", "events_test", "-c", "SELECT 1"]
+      interval: 1s
+      timeout: 5s
+      retries: 60

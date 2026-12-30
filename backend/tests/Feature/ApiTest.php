@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Event;
 use App\Models\Signup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -74,6 +75,17 @@ class ApiTest extends TestCase
             ->assertJsonPath('data.waitlist.0.name', 'Ben')
             ->assertDontSee('ana@example.com')
             ->assertDontSee('ben@example.com');
+    }
+
+    public function test_an_event_reads_both_lists_in_one_query(): void
+    {
+        $event = Event::factory()->create();
+        DB::enableQueryLog();
+
+        $this->getJson("/api/events/{$event->id}")->assertOk()->assertJsonPath('data.confirmed', []);
+
+        $onSignups = array_filter(DB::getQueryLog(), fn (array $q) => str_contains($q['query'], 'from "signups"'));
+        $this->assertCount(1, $onSignups);
     }
 
     public function test_signing_up_says_which_list_the_person_is_on(): void

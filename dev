@@ -88,7 +88,9 @@ case ${1:-help} in
   test)
     start_db
     tool backend php artisan test
+    tool backend vendor/bin/pint --test
     tool mobile npm run typecheck
+    tool mobile npm run lint
     tool mobile npm test
     ;;
   logs) "$ENGINE" logs -f "event-signup-${2:-api}" ;;

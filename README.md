@@ -11,7 +11,7 @@ Laravel 13 API, PostgreSQL 17, and an Expo (React Native, TypeScript) client. **
 You need PHP 8.3+ with `pdo_pgsql`, Composer, Node 24 and Docker.
 
 ```bash
-docker compose up -d              # PostgreSQL on port 5433
+docker compose up -d --wait       # PostgreSQL on port 5433
 
 cd backend
 composer install

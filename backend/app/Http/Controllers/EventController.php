@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SignupStatus;
 use App\Http\Requests\StoreEventRequest;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
+use App\Models\Signup;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class EventController extends Controller
@@ -31,10 +34,19 @@ class EventController extends Controller
 
     public function show(Event $event): EventResource
     {
-        $event->load(['confirmed', 'waitlist']);
-        // Counted from the loaded rows, so the numbers always match the lists.
-        $event->confirmed_count = $event->confirmed->count();
-        $event->waitlist_count = $event->waitlist->count();
+        // One query for both lists. With two, someone promoted in between could be in neither.
+        $active = $event->signups()
+            ->where('status', '!=', SignupStatus::Cancelled)
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn (Signup $signup) => $signup->status->value);
+
+        $confirmed = $active->get(SignupStatus::Confirmed->value, new Collection);
+        $waitlist = $active->get(SignupStatus::Waitlisted->value, new Collection);
+
+        $event->setRelation('confirmed', $confirmed)->setRelation('waitlist', $waitlist);
+        $event->confirmed_count = $confirmed->count();
+        $event->waitlist_count = $waitlist->count();
 
         return new EventResource($event);
     }
