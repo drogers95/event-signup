@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the whole project in containers, so the machine needs only Podman (or Docker on Linux).
+# Runs the whole project in containers, so the machine needs only Podman. Tested on SteamOS.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
