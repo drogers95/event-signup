@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\RaiseCapacity;
 use App\Enums\SignupStatus;
+use App\Http\Requests\RaiseCapacityRequest;
 use App\Http\Requests\StoreEventRequest;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
 use App\Models\Signup;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class EventController extends Controller
@@ -49,5 +52,16 @@ class EventController extends Controller
         $event->waitlist_count = $waitlist->count();
 
         return new EventResource($event);
+    }
+
+    // As with signing up, the action loads the event itself, under the lock.
+    public function raiseCapacity(RaiseCapacityRequest $request, int $event, RaiseCapacity $raise): JsonResponse
+    {
+        $promoted = $raise->handle($event, $request->integer('capacity'));
+
+        return response()->json(['data' => [
+            'event' => new EventResource(Event::withCount(['confirmed', 'waitlist'])->findOrFail($event)),
+            'promoted_count' => $promoted,
+        ]]);
     }
 }

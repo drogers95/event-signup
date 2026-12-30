@@ -22,7 +22,7 @@ class RaceTest extends TestCase
     {
         $event = Event::factory()->create(['capacity' => 1]);
 
-        $this->race('sign-up', $event->id);
+        $this->race(array_fill(0, self::RUNNERS, 'sign-up'), $event->id);
 
         $this->assertSame(1, $event->confirmed()->count());
         $this->assertSame(self::RUNNERS - 1, $event->waitlist()->count());
@@ -35,19 +35,46 @@ class RaceTest extends TestCase
         $first = Signup::factory()->for($event)->waitlisted()->create();
         Signup::factory()->for($event)->waitlisted()->count(5)->create();
 
-        $this->race('cancel', $signup->id);
+        $this->race(array_fill(0, self::RUNNERS, 'cancel'), $signup->id);
 
         $this->assertSame(SignupStatus::Cancelled, $signup->fresh()->status);
         $this->assertSame([$first->id], $event->confirmed()->pluck('id')->all());
         $this->assertSame(5, $event->waitlist()->count());
     }
 
-    private function race(string $action, int $id): void
+    public function test_raising_the_capacity_during_a_rush_lets_nobody_jump_the_queue(): void
+    {
+        $event = Event::factory()->create(['capacity' => 1]);
+        Signup::factory()->for($event)->create();
+        Signup::factory()->for($event)->waitlisted()->count(5)->create();
+
+        // Raised to 10 places while 19 more people sign up.
+        $this->race(['raise', ...array_fill(0, self::RUNNERS - 1, 'sign-up')], $event->id);
+
+        $this->assertSame(10, $event->confirmed()->count());
+        $this->assertSame(15, $event->waitlist()->count());
+        $this->assertLessThan($event->waitlist()->min('id'), $event->confirmed()->max('id'));
+    }
+
+    public function test_the_highest_of_twenty_raises_at_once_wins(): void
+    {
+        $event = Event::factory()->create(['capacity' => 1]);
+        Signup::factory()->for($event)->waitlisted()->count(40)->create();
+
+        // They ask for 10, 11, 12 and so on, up to 29.
+        $this->race(array_fill(0, self::RUNNERS, 'raise'), $event->id);
+
+        $this->assertSame(29, $event->fresh()->capacity);
+        $this->assertSame(29, $event->confirmed()->count());
+    }
+
+    /** @param list<string> $actions one for each process */
+    private function race(array $actions, int $id): void
     {
         $startAt = microtime(true) + 3;
 
-        $results = Process::pool(function (Pool $pool) use ($action, $id, $startAt) {
-            foreach (range(1, self::RUNNERS) as $runner) {
+        $results = Process::pool(function (Pool $pool) use ($actions, $id, $startAt) {
+            foreach ($actions as $runner => $action) {
                 $pool->path(base_path())
                     // Without these the runners would write to the development database.
                     ->env(['APP_ENV' => 'testing', 'DB_DATABASE' => DB::getDatabaseName()])

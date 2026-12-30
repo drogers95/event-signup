@@ -124,6 +124,27 @@ class ApiTest extends TestCase
             ->assertJsonPath('data.promoted', null);
     }
 
+    public function test_raising_the_capacity_reports_how_many_were_promoted(): void
+    {
+        $event = Event::factory()->create(['capacity' => 1]);
+        Signup::factory()->for($event)->create();
+        Signup::factory()->for($event)->waitlisted()->create();
+        $url = "/api/events/{$event->id}/raise-capacity";
+
+        $this->postJson($url, ['capacity' => 5])
+            ->assertOk()
+            ->assertJsonPath('data.promoted_count', 1)
+            ->assertJsonPath('data.event.capacity', 5)
+            ->assertJsonPath('data.event.places_left', 3);
+
+        foreach ([null, 5, 10001, 'lots'] as $invalid) {
+            $this->postJson($url, ['capacity' => $invalid])
+                ->assertUnprocessable()
+                ->assertOnlyJsonValidationErrors('capacity');
+        }
+        $this->postJson('/api/events/999/raise-capacity', ['capacity' => 5])->assertNotFound();
+    }
+
     public function test_a_closed_event_answers_409(): void
     {
         $event = Event::factory()->past()->create();

@@ -3,6 +3,7 @@
 namespace Tests\Concurrency;
 
 use App\Actions\CancelSignup;
+use App\Actions\RaiseCapacity;
 use App\Actions\SignUpForEvent;
 use App\Models\Event;
 use App\Models\Signup;
@@ -12,7 +13,7 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Both actions must wait while another connection holds the event row. */
+/** Every action that affects places must wait while another connection holds the event row. */
 class EventLockTest extends TestCase
 {
     use DatabaseMigrations; // RefreshDatabase would hide our rows from the second connection.
@@ -39,6 +40,16 @@ class EventLockTest extends TestCase
         );
     }
 
+    public function test_raising_the_capacity_waits_for_the_event_lock(): void
+    {
+        $event = Event::factory()->create(['capacity' => 5]);
+
+        $this->assertWaitsForEventLock(
+            $event,
+            fn () => app(RaiseCapacity::class)->handle($event->id, 6),
+        );
+    }
+
     private function assertWaitsForEventLock(Event $event, Closure $action): void
     {
         config(['database.connections.holder' => config('database.connections.pgsql')]);
@@ -56,6 +67,9 @@ class EventLockTest extends TestCase
             $this->fail('The action did not wait for the event lock.');
         } catch (QueryException $e) {
             $this->assertSame(self::LOCK_NOT_AVAILABLE, $e->getCode());
+            // It must be the lock that waited, before anything was read. A later UPDATE of
+            // the event would wait too, but by then the decision is already made.
+            $this->assertStringContainsString('for update', $e->getSql());
         } finally {
             $holder->rollBack();
             DB::purge('holder');
