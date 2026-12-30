@@ -19,6 +19,8 @@ export type Signup = {
 
 export type EventDetail = EventSummary & { confirmed: Signup[]; waitlist: Signup[] };
 
-export type CreateEventInput = { name: string; date: string; capacity: number };
+// capacity is sent as typed: turning '' or 'abc' into a number here would hide the mistake
+// from the server, which does the validation.
+export type CreateEventInput = { name: string; date: string; capacity: string };
 export type SignUpInput = { name: string; email: string };
 export type CancelResult = { cancelled: Signup; promoted: Signup | null };
