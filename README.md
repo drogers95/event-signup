@@ -61,6 +61,14 @@ The client does not repeat the server's validation. It sends what was typed and 
 
 An open event page refreshes every 10 seconds. That is enough to see the waitlist move, without running a WebSocket server.
 
+### Smaller decisions
+
+- **Dates have no time**, as the brief says only "a date". "Today" is decided in UTC.
+- **Emails are masked**, because the page is public.
+- **Cancelling twice succeeds and does nothing**, so a double tap cannot promote two people.
+- **PostgreSQL, not SQLite**, where `lockForUpdate()` has no effect.
+- **Postgres's `synchronous_commit` stays on.** Turning it off is faster, but a crash could lose confirmed places.
+
 ## Tests
 
 ```bash
