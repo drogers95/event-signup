@@ -1,6 +1,6 @@
 # Event sign-up with a waitlist
 
-Create events with a limited number of places. People sign up with a name and email. When an event is full they join a waitlist, and the first in line gets the place when someone cancels.
+Create events with a limited number of places. People sign up with a name and email. When an event is full they join a waitlist, and the first in line gets a place when someone cancels or the organiser adds more.
 
 Laravel 13 API, PostgreSQL 17, and an Expo (React Native, TypeScript) client. **The browser is the main target; no simulator is needed.**
 
@@ -56,10 +56,26 @@ Open **http://localhost:8082**. Stop with `./dev down`, and put the demo data ba
 | `mobile/src/app` | Routes only | Expo Router turns every file here into a screen, so other code stays out |
 | `mobile/src/features/events` | Components, types and API hooks | Everything about events is in one place |
 | `mobile/src/components/ui` | Buttons, fields, dialog | Know nothing about events, so they can be reused |
+| `e2e` | Browser tests | They need the whole app, so they belong to neither half |
+| `load` | The load test | Kept apart because it takes a minute and is not run in CI |
+| `dev` | One script for every task | Runs it all in containers, so PHP and Node need not be installed |
 
 The client does not repeat the server's validation. It sends what was typed and shows what comes back, so there is one set of rules.
 
 An open event page refreshes every 10 seconds. That is enough to see the waitlist move, without running a WebSocket server.
+
+### API
+
+| Request | Body | Success | Refused |
+|---|---|---|---|
+| `GET /api/events` | | 200, upcoming first | |
+| `POST /api/events` | `name`, `date`, `capacity` | 201 | 422 |
+| `GET /api/events/{id}` | | 200, with `confirmed` and `waitlist` | 404 |
+| `POST /api/events/{id}/raise-capacity` | `capacity`, the new total | 200, with `promoted_count` | 404, 409, 422 |
+| `POST /api/events/{id}/signups` | `name`, `email` | 201, and `status` says which list | 404, 409, 422 |
+| `POST /api/signups/{id}/cancel` | | 200, with who was `promoted` | 404, 409 |
+
+409 means the event has already taken place. Joining the waitlist is a 201, because the person did get something. Cancelling is a `POST`, not a `DELETE`, because the row is kept and someone else may be promoted.
 
 ### Smaller decisions
 
@@ -85,7 +101,7 @@ cd mobile && npm run typecheck && npm run lint && npm test
 Most tests are on the backend, because that is where a mistake would oversell an event.
 
 - `tests/Feature` covers the rules and every endpoint.
-- `tests/Concurrency` starts 20 real PHP processes at the same moment. A single-process test cannot show a race. These tests fail if the lock is removed.
+- `tests/Concurrency` starts 20 real PHP processes at the same moment to sign up, cancel or raise the capacity. A single-process test cannot show a race. These tests fail if the lock is removed.
 - The client tests check that messages follow the server's answer, not what the page showed before.
 
 Backend tests use the separate `events_test` database.
@@ -96,7 +112,7 @@ With the app running, `./dev e2e` has two people race for the last place in sepa
 
 ### Under load
 
-`./dev load` sends 10,000 sign-ups to one event with 500 places, through the whole API, and checks that exactly 500 are confirmed. It uses its own database, so your data is safe. Results are in [DESIGN.md](DESIGN.md#how-it-would-grow).
+`./dev load` sends 10,000 sign-ups to one event with 500 places, through the whole API, and checks that exactly 500 are confirmed. It uses its own database, so the demo data is not touched. Results are in [DESIGN.md](DESIGN.md#how-it-would-grow).
 
 It runs with the settings to use in production: `php artisan config:cache`, `php artisan route:cache`, `APP_DEBUG=false` and `DB_PERSISTENT=true`. With persistent connections, Postgres needs room for one per PHP worker.
 

@@ -2,6 +2,13 @@
 
 Take-home for Debt Register. Laravel API plus an Expo (React Native, TypeScript) client that also runs in the browser.
 
+> **This is the plan as written before the build, kept for reference.** The [README](README.md) and [DESIGN.md](DESIGN.md) describe what was built. The main differences:
+>
+> - An event's capacity can be raised. The plan left that out.
+> - The result of cancelling is shown in the dialog, and messages appear beside the button, not at the top of the page.
+> - The 8.9 second figure for 10,000 sign-ups did not hold up. See the measurements in `DESIGN.md`.
+> - Browser tests, a load test, CI and the `./dev` script were added.
+
 ## 0. Read this first
 
 The frontend layout in section 7 follows Expo's current default template (SDK 58) with a feature folder added. Do section 1 before you scaffold the frontend. The backend does not depend on it.

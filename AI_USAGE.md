@@ -8,7 +8,7 @@
 ## Workflow
 
 1. The brief went to Claude, which wrote the plan: scope, rules, schema, API and build order.
-2. Claude Code built it one step at a time, running tests before committing. The history is real and unsquashed.
+2. Claude Code built it one step at a time, running tests before committing. The commits are the real ones, unsquashed. Some private notes and a project name were later removed from the documents in earlier commits.
 3. A fresh clone was set up from the README and tested from an empty database.
 4. Claude Code tested the app by hand in Chrome, then checked it against the original brief. Both led to fixes.
 5. A final review of the code and documents found the PHP version problem below, and added the CI check. A browser test and a load test followed.
@@ -39,10 +39,10 @@ Result: a check against the brief, clearer sign-up and cancel messages, and thes
 
 **How it was checked**
 
-- With `lockForUpdate()` removed, all 4 concurrency tests failed, 3 runs out of 3. One race confirmed 17 people for 1 place. With it restored, they passed 5 runs out of 5.
+- With `lockForUpdate()` removed, all 4 concurrency tests at that point failed, 3 runs out of 3. One race confirmed 17 people for 1 place. With it restored, they passed 5 runs out of 5.
 - With `refresh()` removed from cancelling, 2 tests failed.
-- The full flow was run in a browser, including two windows racing for the last place.
-- CI follows the README on a clean machine with PHP 8.3 and Docker, then runs every test.
+- The full flow was run in a browser, including two windows racing for the last place. That is now an automated test.
+- CI follows the README on a clean machine with PHP 8.3 and Docker, then runs every test except the load test.
 
 **What the AI got wrong**
 
