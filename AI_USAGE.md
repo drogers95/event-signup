@@ -44,6 +44,6 @@ Result: a check against the brief, clearer sign-up and cancel messages, and thes
 
 **What the AI got wrong**
 
-- **A benchmark.** The plan said 10,000 sign-ups took 8.9 seconds. Measured on this machine it was about 36, and 72 through the whole API. That changed the scaling answer in `DESIGN.md`.
+- **A benchmark.** The plan said 10,000 sign-ups took 8.9 seconds. Measured on this machine it was about 36, and 72 through the whole API. That led to tuning, which brought it under 50.
 - **Messages nobody would see.** After a cancellation, the news of who was promoted appeared off screen at the top of the page. Automated tests passed because the text existed. Testing by hand caught it. A browser test now checks that messages are on screen, and it fails on the old code.
 - **The wrong PHP version.** The README promised PHP 8.3, but the packages were locked on 8.4 and would not install on 8.3. The final review caught it, and CI now runs on 8.3.

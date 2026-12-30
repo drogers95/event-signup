@@ -89,6 +89,8 @@ With the app running, `./dev e2e` has two people race for the last place in sepa
 
 `./dev load` sends 10,000 sign-ups to one event with 500 places, through the whole API, and checks that exactly 500 are confirmed. It uses its own database, so your data is safe. Results are in [DESIGN.md](DESIGN.md#how-it-would-grow).
 
+It runs with the settings to use in production: `php artisan config:cache`, `php artisan route:cache`, `APP_DEBUG=false` and `DB_PERSISTENT=true`. With persistent connections, Postgres needs room for one per PHP worker.
+
 ### In CI
 
 [CI](.github/workflows/ci.yml) follows this README on a clean machine, using PHP 8.3, the oldest version supported, and runs everything except the load test.

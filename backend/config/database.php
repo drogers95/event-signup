@@ -97,6 +97,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Each PHP worker keeps its connection between requests. Opening one per request
+            // was the largest cost of a sign-up. Off in tests: see phpunit.xml.
+            'options' => [PDO::ATTR_PERSISTENT => (bool) env('DB_PERSISTENT', false)],
         ],
 
         'sqlsrv' => [

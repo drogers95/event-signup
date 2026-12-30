@@ -27,7 +27,9 @@ export default function (eventId) {
 }
 
 export function teardown(eventId) {
-  const event = http.get(`${API_URL}/events/${eventId}`).json('data');
+  const page = http.get(`${API_URL}/events/${eventId}`);
+  console.log(`Event page with ${PEOPLE} people: ${Math.round(page.timings.duration)} ms, ${Math.round(page.body.length / 1024)} KB`);
+  const event = page.json('data');
   check(event, {
     'exactly 500 confirmed': (e) => e.confirmed.length === PLACES,
     'everyone else is waiting': (e) => e.waitlist.length === PEOPLE - PLACES,

@@ -104,9 +104,11 @@ case ${1:-help} in
     start_db
     db() { "$ENGINE" exec event-signup-db psql -qU events -d postgres -c "$1"; }
     db 'DROP DATABASE IF EXISTS events_load WITH (FORCE)'; db 'CREATE DATABASE events_load'
-    ENV_ARGS=(-e APP_ENV=load -e APP_DEBUG=false -e DB_DATABASE=events_load -e "PHP_CLI_SERVER_WORKERS=${WORKERS:-8}")
+    ENV_ARGS=(-e APP_ENV=load -e APP_DEBUG=false -e DB_DATABASE=events_load -e "PHP_CLI_SERVER_WORKERS=${WORKERS:-8}"
+      # Production caches, kept inside the container so they never affect ./dev up or the tests.
+      -e APP_CONFIG_CACHE=/tmp/config.php -e APP_ROUTES_CACHE=/tmp/routes.php)
     trap '"$ENGINE" rm -f event-signup-load >/dev/null 2>&1; db "DROP DATABASE IF EXISTS events_load WITH (FORCE)"' EXIT
-    service load backend sh -c 'php artisan migrate --force && exec php artisan serve --port=8010 --no-reload'
+    service load backend sh -c 'php artisan config:cache && php artisan route:cache && php artisan migrate --force && exec php artisan serve --port=8010 --no-reload'
     wait_for http://localhost:8010/up load
     "$ENGINE" run --rm --network host -v "$PWD/load:/load:ro" -e "PEOPLE=${PEOPLE:-10000}" -e "AT_ONCE=${AT_ONCE:-100}" \
       docker.io/grafana/k6:2.4.0 run --quiet /load/sign-ups.js
