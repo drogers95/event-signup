@@ -104,6 +104,6 @@ On the same Wi-Fi, run `./dev up --lan` and open the address it prints. Natively
 
 - Login, real emails, editing or deleting events, lowering capacity, and pagination were left out on purpose.
 - The app has been tested in a browser, including at phone width. It has not been run as a native iOS or Android app.
-- With no login, anyone can cancel anyone, after a confirmation step, and anyone can add places.
+- The brief says no login, so anyone can create events, add places and cancel a sign-up. [DESIGN.md](DESIGN.md#how-it-would-grow) explains how organiser and attendee roles would work.
 
 See [DESIGN.md](DESIGN.md) for the main decisions, [AI_USAGE.md](AI_USAGE.md) for how AI was used, and [PLAN.md](PLAN.md) for the original plan. Where they differ, the code and `DESIGN.md` are right.

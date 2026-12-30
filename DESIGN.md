@@ -27,7 +27,7 @@ Cancelling also re-reads the sign-up after taking the lock. Otherwise two simult
 - *Dates have no time*, as the brief says only "a date". "Today" is decided in UTC.
 - *Capacity can be raised, not lowered.* New places go to the waitlist first, or the next stranger would jump the queue. Lowering it could take a place from someone confirmed.
 - *Past events are closed*, because changing the lists afterwards has no use.
-- *Anyone can cancel anyone*, after a confirmation step, because there is no login. In production this would be a signed link sent by email.
+- *Anyone can create events, add places and cancel a sign-up*, because the brief says no login. Roles are covered below.
 - *Emails are masked*, because the page is public.
 - *Cancelling twice succeeds and does nothing*, so a double tap cannot promote two people.
 - *PostgreSQL, not SQLite*, where `lockForUpdate()` has no effect.
@@ -53,3 +53,5 @@ I rejected turning off Postgres's `synchronous_commit`. It is faster, but a cras
 **Paid tickets.** Add a `pending_payment` status that holds a place until it expires, and confirm it from an idempotent payment webhook. Offer a freed place for a limited time rather than confirming it automatically.
 
 **Promotion emails.** Send from a queued job dispatched after commit, so a rollback never sends one. Use an outbox table if none may be lost.
+
+**Organisers and attendees.** Organisers would sign in, and the server would check their role before they create, edit or cancel an event, or add places. Hiding the buttons is not enough, because the API can be called directly. Attendees would still need no account: a signed link, sent by email, would let them cancel only their own place. Editing a date should notify everyone signed up. Deleting would mean cancelling the event: it closes, and its sign-ups are kept so that people can be told.
