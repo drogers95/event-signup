@@ -35,11 +35,11 @@ Cancelling also re-reads the sign-up after taking the lock. Otherwise two simult
 
 **10,000 sign-ups in the first minute.** I measured it, found that opening a database connection for every request was the biggest cost, and fixed that. The next limit is reading the event page, then the lock.
 
-| On one handheld PC, using `./dev load` | Per second | 10,000 take |
+| On one handheld PC | Per second | 10,000 take |
 |---|---|---|
-| Whole API, first version | 140 | 72 s |
-| Whole API, tuned | 216 to 237 | 42 to 46 s |
-| The lock alone, in raw SQL | 275 | 36 s |
+| Whole API (`./dev load`), first version | 140 | 72 s |
+| Whole API (`./dev load`), tuned | 216 to 237 | 42 to 46 s |
+| The lock alone (separate `pgbench` run) | 275 | 36 s |
 
 Every run confirmed exactly 500 of 500 places and lost nobody. A sharp opening peak would still queue. To improve it further, in this order:
 
