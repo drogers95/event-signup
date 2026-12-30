@@ -63,7 +63,7 @@ An open event page refreshes every 10 seconds. That is enough to see the waitlis
 ## Tests
 
 ```bash
-./dev test                                        # everything
+./dev test                                        # backend and client
 ```
 
 Or natively:
@@ -79,7 +79,19 @@ Most tests are on the backend, because that is where a mistake would oversell an
 - `tests/Concurrency` starts 20 real PHP processes at the same moment. A single-process test cannot show a race. These tests fail if the lock is removed.
 - The client tests check that messages follow the server's answer, not what the page showed before.
 
-Backend tests use the separate `events_test` database. [CI](.github/workflows/ci.yml) follows this README on a clean machine, using PHP 8.3, the oldest version supported.
+Backend tests use the separate `events_test` database.
+
+### In a browser
+
+With the app running, `./dev e2e` has two people race for the last place in separate windows, then the winner cancels. It uses a short window and checks that each message is on screen, because an earlier version showed one where nobody would see it. Natively: `cd e2e && npm ci && npx playwright install chromium && npx playwright test`.
+
+### Under load
+
+`./dev load` sends 10,000 sign-ups to one event with 500 places, through the whole API, and checks that exactly 500 are confirmed. It uses its own database, so your data is safe. Results are in [DESIGN.md](DESIGN.md#how-it-would-grow).
+
+### In CI
+
+[CI](.github/workflows/ci.yml) follows this README on a clean machine, using PHP 8.3, the oldest version supported, and runs everything except the load test.
 
 ## On a phone
 

@@ -46,3 +46,37 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npx expo export --platform web
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql
+          coverage: none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: docker compose up -d --wait
+      - name: Start the API
+        working-directory: backend
+        env:
+          PHP_CLI_SERVER_WORKERS: 4 # so the two people really are served at once
+        run: |
+          composer install --no-interaction
+          cp .env.example .env
+          php artisan key:generate
+          php artisan migrate --seed
+          php artisan serve --no-reload > /tmp/api.log 2>&1 &
+      - name: Start the client
+        working-directory: mobile
+        run: |
+          npm ci
+          npx expo start --web --port 8082 > /tmp/web.log 2>&1 &
+      - run: curl --silent --fail --output /dev/null --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8000/up http://localhost:8082
+      - run: npm ci && npx playwright install --with-deps chromium && npx playwright test
+        working-directory: e2e
+      - if: failure()
+        run: cat /tmp/api.log /tmp/web.log

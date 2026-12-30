@@ -33,7 +33,14 @@ Cancelling also re-reads the sign-up after taking the lock. Otherwise two simult
 
 ## How it would grow
 
-**10,000 sign-ups in the first minute.** That averages 170 a second, with a sharper peak. In raw SQL on a handheld PC, one event's lock handled about 275 a second, or 36 seconds for 10,000. So the average fits but an opening rush would queue, and PHP adds its own cost. First: more workers, a connection pooler, rate limiting and a cached list. Then: accept requests into a queue per event and answer "pending".
+**10,000 sign-ups in the first minute.** That averages 170 a second, with a sharper peak. We tested it with `./dev load`, on one handheld PC running everything:
+
+| | Per second | 10,000 take |
+|---|---|---|
+| Whole API, 8 PHP workers | 140 | 72 s |
+| The lock alone, in raw SQL | 275 | 36 s |
+
+Exactly 500 of 500 places were confirmed and nobody was lost, but it was too slow. One worker managed 32 a second and 16 did no better than 8, so the first limit is probably this machine's processor, not the lock. First: more web servers, a connection pooler, rate limiting and a cached list. The lock is the next ceiling for a single event. Past that: accept requests into a queue per event and answer "pending".
 
 **Paid tickets.** Add a `pending_payment` status that holds a place until it expires, and confirm it from an idempotent payment webhook. Offer a freed place for a limited time rather than confirming it automatically.
 

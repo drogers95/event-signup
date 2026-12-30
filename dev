@@ -93,6 +93,24 @@ case ${1:-help} in
     tool mobile npm run lint
     tool mobile npm test
     ;;
+  e2e)
+    # The version must match e2e/package.json: the image carries the browsers for it.
+    "$ENGINE" run --rm --network host -v "$PWD/e2e:/e2e" -w /e2e \
+      -e "API_URL=http://localhost:$API_PORT/api" -e "WEB_URL=http://localhost:$WEB_PORT" \
+      mcr.microsoft.com/playwright:v1.61.0-noble sh -c 'npm ci --silent && npx playwright test'
+    echo "This added two events. ./dev reset puts the demo data back."
+    ;;
+  load)
+    start_db
+    db() { "$ENGINE" exec event-signup-db psql -qU events -d postgres -c "$1"; }
+    db 'DROP DATABASE IF EXISTS events_load WITH (FORCE)'; db 'CREATE DATABASE events_load'
+    ENV_ARGS=(-e APP_ENV=load -e APP_DEBUG=false -e DB_DATABASE=events_load -e "PHP_CLI_SERVER_WORKERS=${WORKERS:-8}")
+    trap '"$ENGINE" rm -f event-signup-load >/dev/null 2>&1; db "DROP DATABASE IF EXISTS events_load WITH (FORCE)"' EXIT
+    service load backend sh -c 'php artisan migrate --force && exec php artisan serve --port=8010 --no-reload'
+    wait_for http://localhost:8010/up load
+    "$ENGINE" run --rm --network host -v "$PWD/load:/load:ro" -e "PEOPLE=${PEOPLE:-10000}" -e "AT_ONCE=${AT_ONCE:-100}" \
+      docker.io/grafana/k6:2.4.0 run --quiet /load/sign-ups.js
+    ;;
   logs) "$ENGINE" logs -f "event-signup-${2:-api}" ;;
   api) shift; tool backend "$@" ;;
   web) shift; tool mobile "$@" ;;
@@ -102,7 +120,9 @@ case ${1:-help} in
 ./dev up         start everything (add --lan to reach it from a phone)
 ./dev down       stop everything; data is kept
 ./dev reset      put the demo data back
-./dev test       run every test
+./dev test       run the backend and client tests
+./dev e2e        run the browser tests against the running app
+./dev load       send 10,000 sign-ups to one event, in a separate database
 ./dev logs api   follow a log: api, web or db
 ./dev api ...    run a command in backend/, e.g. ./dev api php artisan route:list
 ./dev web ...    run a command in mobile/, e.g. ./dev web npm run typecheck
