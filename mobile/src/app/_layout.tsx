@@ -8,7 +8,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { createQueryClient } from '@/lib/query-client';
 
 // Puts the list underneath an event that was opened by its link, so there is a way back.
-export const unstable_settings = { initialRouteName: 'index' };
+export const unstable_settings = { anchor: 'index' };
 
 export default function RootLayout() {
   const [queryClient] = useState(createQueryClient);
