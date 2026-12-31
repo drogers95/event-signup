@@ -42,6 +42,7 @@ Result: this overruled the AI's design, which kept the waitlist going after clos
 - **Pushed for protection against two people signing up at once.** The first plan had no lock, so I pointed Claude to a project I led that did. The whole design now rests on it.
 - **Designed the client's structure**, based on that project: each feature in one folder, thin screens, shared parts that know nothing about events, and one file that talks to the server.
 - **Decided the rules for capacity and closing**: the last to sign up move back first, and nobody is left waiting on a closed event.
+- **Reviewed the code** as I would another developer's, comparing it with how I built projects like this before AI.
 - **Tested it by hand**, which found the "You're in" bug below, and asked for clearer wording.
 
 I did not write the code by hand.
