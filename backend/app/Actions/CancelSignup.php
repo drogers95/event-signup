@@ -24,14 +24,15 @@ final class CancelSignup
                 return null;
             }
 
-            if (! $event->isOpen()) {
+            if ($event->isPast()) {
                 throw new ConflictHttpException('This event has already taken place.');
             }
 
             $freedAPlace = $signup->status === SignupStatus::Confirmed;
             $signup->update(['status' => SignupStatus::Cancelled, 'cancelled_at' => now()]);
 
-            if (! $freedAPlace) {
+            // Once sign-ups close the waitlist is over, so nobody is promoted.
+            if (! $freedAPlace || ! $event->isOpen()) {
                 return null;
             }
 

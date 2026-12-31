@@ -63,6 +63,23 @@ export function useChangeCapacity(eventId: number) {
   });
 }
 
+/** Without a time, sign-ups close now, by the server's clock. */
+export function useCloseSignups(eventId: number) {
+  return useMutation({
+    mutationFn: (body: { closes_at?: string }) =>
+      apiRequest<EventSummary>(`/events/${eventId}/close`, { method: 'POST', body }),
+    onSettled: useRefreshEvents(),
+  });
+}
+
+/** Also removes a closing time that has not come yet. */
+export function useReopenSignups(eventId: number) {
+  return useMutation({
+    mutationFn: () => apiRequest<EventSummary>(`/events/${eventId}/reopen`, { method: 'POST' }),
+    onSettled: useRefreshEvents(),
+  });
+}
+
 export function useCancelSignup() {
   return useMutation({
     mutationFn: (signupId: number) =>

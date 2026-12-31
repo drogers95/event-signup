@@ -9,6 +9,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 final class ChangeCapacity
 {
+    public function __construct(private FillFreePlaces $fillFreePlaces) {}
+
     /** @return array{promoted: int, moved_back: int} how many people changed list */
     public function handle(int $eventId, int $capacity): array
     {
@@ -16,29 +18,24 @@ final class ChangeCapacity
             // The same lock as signing up and cancelling, so none of them can interleave.
             $event = Event::query()->lockForUpdate()->findOrFail($eventId);
 
-            if (! $event->isOpen()) {
+            if ($event->isPast()) {
                 throw new ConflictHttpException('This event has already taken place.');
             }
 
+            // The waitlist is over, so there would be nobody to promote and nowhere to move people back to.
+            if (! $event->isOpen()) {
+                throw new ConflictHttpException('Sign-ups are closed. Reopen them to change the capacity.');
+            }
+
             $event->update(['capacity' => $capacity]);
-            $freePlaces = $capacity - $event->confirmed()->count();
+            $tooMany = $event->confirmed()->count() - $capacity;
 
             return [
-                'promoted' => $freePlaces > 0 ? $this->promote($event, $freePlaces) : 0,
-                'moved_back' => $freePlaces < 0 ? $this->moveBack($event, -$freePlaces) : 0,
+                // New places belong to the people waiting. Left open, the next to sign up would jump the queue.
+                'promoted' => $this->fillFreePlaces->handle($event),
+                'moved_back' => $tooMany > 0 ? $this->moveBack($event, $tooMany) : 0,
             ];
         });
-    }
-
-    /** New places belong to the people waiting. Left open, the next to sign up would jump the queue. */
-    private function promote(Event $event, int $count): int
-    {
-        $next = $event->waitlist()->limit($count)->pluck('id');
-
-        return $event->signups()->whereKey($next)->update([
-            'status' => SignupStatus::Confirmed,
-            'promoted_at' => now(),
-        ]);
     }
 
     /**

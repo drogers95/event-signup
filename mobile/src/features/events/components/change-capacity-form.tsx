@@ -48,7 +48,7 @@ export function ChangeCapacityForm({ event }: { event: EventDetail }) {
 
   if (!open) {
     return (
-      <View style={styles.form}>
+      <View style={[styles.form, changeCapacity.data && styles.wide]}>
         {changeCapacity.data ? <Notice tone="success" message={changedMessage(changeCapacity.data)} /> : null}
         <Button
           label="Change capacity"
@@ -65,7 +65,7 @@ export function ChangeCapacityForm({ event }: { event: EventDetail }) {
   const submit = () => (losing > 0 ? setConfirming(true) : save());
 
   return (
-    <View style={styles.form}>
+    <View style={[styles.form, styles.wide]}>
       <TextField
         label="New number of places"
         value={capacity}
@@ -107,5 +107,6 @@ export function ChangeCapacityForm({ event }: { event: EventDetail }) {
 
 const styles = StyleSheet.create({
   form: { gap: Spacing.three },
+  wide: { width: '100%' },
   actions: { flexDirection: 'row', gap: Spacing.two },
 });

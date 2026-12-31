@@ -22,7 +22,9 @@ final class SignUpForEvent
             $event = Event::query()->lockForUpdate()->findOrFail($eventId);
 
             if (! $event->isOpen()) {
-                throw new ConflictHttpException('This event has already taken place.');
+                throw new ConflictHttpException($event->isPast()
+                    ? 'This event has already taken place.'
+                    : 'Sign-ups for this event are closed.');
             }
 
             $alreadySignedUp = $event->signups()

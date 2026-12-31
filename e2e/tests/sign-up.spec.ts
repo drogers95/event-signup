@@ -54,7 +54,7 @@ test('an organiser creates an event, and a repeated email is refused', async ({ 
   await expect(page.getByText('The name field is required.')).toBeVisible();
 
   await page.getByLabel('Event name').fill(name);
-  await page.getByLabel('Date').fill('2099-01-01');
+  await page.getByLabel('Date', { exact: true }).fill('2099-01-01');
   await page.getByLabel('Number of places').fill('2');
   await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByText(`${name} has been created.`)).toBeInViewport();
@@ -130,4 +130,76 @@ test('the last to sign up follows the capacity up and down, and sees it', async 
   const { data: latest } = await (await request.get(`${API_URL}/events/${event.id}`)).json();
   await request.post(`${API_URL}/signups/${latest.waitlist[1].id}/cancel`);
   await expect(page.getByText('John is no longer signed up for this event.')).toBeVisible();
+});
+
+test('an open page closes by itself at the closing time, and nobody is left waiting', async ({ page, request }) => {
+  const created = await request.post(`${API_URL}/events`, {
+    data: {
+      name: `Closing ${Date.now()}`,
+      date: '2099-01-01',
+      capacity: 1,
+      closes_at: new Date(Date.now() + 15_000).toISOString(),
+    },
+  });
+  const { data: event } = await created.json();
+  await request.post(`${API_URL}/events/${event.id}/signups`, { data: { name: 'Ana', email: 'ana@example.com' } });
+  await page.goto(`/events/${event.id}`);
+  await signUp(page, 'Ben');
+  await expect(page.getByText("You're number 1 on the waitlist.")).toBeVisible();
+
+  // Nobody touches anything. The closing time arrives.
+  await expect(page.getByText('Sign-ups have closed, and Ben did not get a place.')).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText('1 person on the waitlist did not get a place.')).toBeVisible();
+  await expect(page.getByLabel('Email')).toBeHidden();
+  await expect(page.getByText(/^Waitlist/)).toBeHidden();
+  const late = await request.post(`${API_URL}/events/${event.id}/signups`, {
+    data: { name: 'Chloe', email: 'chloe@example.com' },
+  });
+  expect(late.status()).toBe(409);
+
+  await page.getByRole('button', { name: 'Reopen sign-ups' }).click();
+  await expect(page.getByText('1. Ben')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Close sign-ups' }).click();
+  await expect(page.getByText(/^1 person on the waitlist will not get a place/)).toBeInViewport();
+  await page.getByRole('button', { name: 'Close now' }).click();
+  await expect(page.getByRole('button', { name: 'Reopen sign-ups' })).toBeInViewport();
+});
+
+test('a closing time set in New York is the same moment in Mumbai', async ({ browser, request }) => {
+  const name = `Zones ${Date.now()}`;
+  const newYork = await (await browser.newContext({ timezoneId: 'America/New_York' })).newPage();
+  await newYork.goto('/');
+  await newYork.getByRole('button', { name: 'New event' }).click();
+  await newYork.getByLabel('Event name').fill(name);
+  await newYork.getByLabel('Date', { exact: true }).fill('2099-01-10');
+  await newYork.getByLabel('Number of places').fill('2');
+  await newYork.getByLabel('Closing time on that date (optional, your time)').fill('21:00');
+  await newYork.getByRole('button', { name: 'Create event' }).click();
+  await expect(newYork.getByText(`${name} has been created.`)).toBeInViewport();
+  await newYork.getByRole('link', { name: new RegExp(name) }).click();
+  await newYork.waitForURL(/\/events\/\d+$/);
+  // The list stays loaded behind the event, and shows the time too.
+  await expect(
+    newYork.getByText(/^Sign-ups close at 21:00 .* on 10th January 2099/).filter({ visible: true }),
+  ).toBeVisible();
+
+  // 21:00 in New York is 02:00 the next day in UTC, and 07:30 in Mumbai.
+  const id = newYork.url().split('/').pop();
+  const { data: event } = await (await request.get(`${API_URL}/events/${id}`)).json();
+  expect(event.closes_at).toBe('2099-01-11T02:00:00Z');
+
+  const mumbai = await (await browser.newContext({ timezoneId: 'Asia/Kolkata' })).newPage();
+  await mumbai.goto(`/events/${id}`);
+  await expect(
+    mumbai.getByText(/^Sign-ups close at 07:30 .* on 11th January 2099/).filter({ visible: true }),
+  ).toBeVisible();
+
+  // Half a time is refused, not taken as "now" or ignored.
+  await mumbai.getByRole('button', { name: 'Change closing time' }).click();
+  await mumbai.getByLabel('Sign-ups close (your time)').pressSequentially('05');
+  await mumbai.getByRole('button', { name: 'Save closing time' }).click();
+  await expect(mumbai.getByText('Enter a valid closing date and time.')).toBeInViewport();
+  await mumbai.getByRole('button', { name: 'Remove closing time' }).click();
+  await expect(mumbai.getByRole('button', { name: 'Set closing time' })).toBeVisible();
 });

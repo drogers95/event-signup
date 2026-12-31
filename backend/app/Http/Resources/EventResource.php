@@ -22,10 +22,16 @@ class EventResource extends JsonResource
             'date' => $this->date->format('Y-m-d'),
             'capacity' => $this->capacity,
             'places_left' => max(0, $this->capacity - $this->confirmed_count),
-            'waitlist_count' => $this->waitlist_count,
+            // Once sign-ups close nobody is waiting any more. They did not get a place.
+            'waitlist_count' => $this->isOpen() ? $this->waitlist_count : 0,
+            'not_placed_count' => $this->isOpen() ? 0 : $this->waitlist_count,
+            'closes_at' => $this->closes_at?->toIso8601ZuluString(),
             'is_open' => $this->isOpen(),
+            'is_past' => $this->isPast(),
             'confirmed' => SignupResource::collection($this->whenLoaded('confirmed')),
-            'waitlist' => SignupResource::collection($this->whenLoaded('waitlist')),
+            'waitlist' => SignupResource::collection(
+                $this->whenLoaded('waitlist', fn () => $this->isOpen() ? $this->waitlist : []),
+            ),
         ];
     }
 }

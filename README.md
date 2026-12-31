@@ -45,13 +45,14 @@ Open **http://localhost:8082**. Stop with `./dev down`, and put the demo data ba
 1. Open **React Native Workshop**, which has one place left, in two windows. Sign up in both: one is confirmed, the other is waitlisted.
 2. Cancel the confirmed person. The first person waiting is promoted, and the other window catches up within 10 seconds.
 3. Open **Founders Breakfast**, which has three people waiting. Choose **Change capacity** and enter 5: the first two waiting are confirmed. Change it back to 3, and the same two return to the front of the waitlist.
-4. Open **Winter Social** to see a closed event.
+4. Choose **Close sign-ups** on the same event. Its waitlist ends, and **Reopen sign-ups** brings it back. **Set closing time** does the same at a time you choose.
+5. Open **Winter Social** to see an event that has already happened.
 
 ## How it is organised, and why
 
 | Where | What | Why |
 |---|---|---|
-| `backend/app/Actions` | Signing up, cancelling and changing the capacity, one class each | The rules that must never break sit in three short files, and can be tested without HTTP |
+| `backend/app/Actions` | Signing up, cancelling, changing the capacity and closing, one class each | The rules that must never break sit in a few short files, and can be tested without HTTP |
 | `backend/app/Http` | Requests, controllers, resources | Laravel's standard split: validate, act, shape the JSON. Resources are also where emails are masked |
 | `mobile/src/app` | Routes only | Expo Router turns every file here into a screen, so other code stays out |
 | `mobile/src/features/events` | Components, types and API hooks | Everything about events is in one place |
@@ -69,17 +70,21 @@ An open event page refreshes every 10 seconds. That is enough to see the waitlis
 | Request | Body | Success | Refused |
 |---|---|---|---|
 | `GET /api/events` | | 200, upcoming first | |
-| `POST /api/events` | `name`, `date`, `capacity` | 201 | 422 |
+| `POST /api/events` | `name`, `date`, `capacity`, optional `closes_at` | 201 | 422 |
 | `GET /api/events/{id}` | | 200, with `confirmed` and `waitlist` | 404 |
 | `PUT /api/events/{id}/capacity` | `capacity`, the new total | 200, with `promoted_count` and `moved_back_count` | 404, 409, 422 |
+| `POST /api/events/{id}/close` | optional `closes_at`; without it, now | 200 | 404, 409, 422 |
+| `POST /api/events/{id}/reopen` | | 200 | 404, 409 |
 | `POST /api/events/{id}/signups` | `name`, `email` | 201, and `status` says which list | 404, 409, 422 |
 | `POST /api/signups/{id}/cancel` | | 200, with who was `promoted` | 404, 409 |
 
-409 means the event has already taken place. Joining the waitlist is a 201, because the person did get something. Cancelling is a `POST`, not a `DELETE`, because the row is kept and someone else may be promoted.
+409 means sign-ups are closed or the event has already taken place. Joining the waitlist is a 201, because the person did get something. Cancelling is a `POST`, not a `DELETE`, because the row is kept and someone else may be promoted.
 
 ### Smaller decisions
 
-- **Dates have no time**, as the brief says only "a date". "Today" is decided in UTC.
+- **An event's date has no time**, as the brief says only "a date". Its day ends at midnight UTC, or at its closing time if that is later: 9pm in New York is already the next day in UTC.
+- **Closing times are typed and shown in the reader's own time zone**, and sent and stored in UTC. The API refuses a time with no time zone.
+- **A blank closing time is refused** when changing one, so it cannot be mistaken for "close now".
 - **Lowering the capacity asks first** if anyone would lose a confirmed place. The page works out how many, but the server decides who moves.
 - **Emails are masked**, because the page is public.
 - **Cancelling twice succeeds and does nothing**, so a double tap cannot promote two people.
@@ -109,7 +114,7 @@ Backend tests use the separate `events_test` database.
 
 ### In a browser
 
-With the app running, `./dev e2e` has two people race for the last place in separate windows, then the winner cancels. It also changes an event's capacity up and down, and follows one person as they move between the lists. It uses a short window and checks that each message is on screen, because an earlier version showed one where nobody would see it. Natively: `cd e2e && npm ci && npx playwright install chromium && npx playwright test`.
+With the app running, `./dev e2e` has two people race for the last place in separate windows, then the winner cancels. It also changes an event's capacity up and down, follows one person as they move between the lists, waits for an open page to close by itself, and sets a closing time in New York that is read in Mumbai. It uses a short window and checks that each message is on screen, because an earlier version showed one where nobody would see it. Natively: `cd e2e && npm ci && npx playwright install chromium && npx playwright test`.
 
 ### Under load
 

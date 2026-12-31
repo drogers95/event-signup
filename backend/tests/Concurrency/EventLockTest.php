@@ -4,6 +4,7 @@ namespace Tests\Concurrency;
 
 use App\Actions\CancelSignup;
 use App\Actions\ChangeCapacity;
+use App\Actions\SetClosingTime;
 use App\Actions\SignUpForEvent;
 use App\Models\Event;
 use App\Models\Signup;
@@ -47,6 +48,16 @@ class EventLockTest extends TestCase
         $this->assertWaitsForEventLock(
             $event,
             fn () => app(ChangeCapacity::class)->handle($event->id, 6),
+        );
+    }
+
+    public function test_closing_sign_ups_waits_for_the_event_lock(): void
+    {
+        $event = Event::factory()->create();
+
+        $this->assertWaitsForEventLock(
+            $event,
+            fn () => app(SetClosingTime::class)->handle($event->id, now()->toImmutable()),
         );
     }
 

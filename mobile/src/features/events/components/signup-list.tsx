@@ -13,7 +13,7 @@ type SignupListProps = {
   signups: Signup[];
   /** Show each person's place in the queue. */
   numbered?: boolean;
-  /** Left out when the event is closed. */
+  /** Left out once the event is over. */
   onCancel?: (signup: Signup) => void;
 };
 

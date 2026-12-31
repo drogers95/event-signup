@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Actions\ChangeCapacity;
+use App\Actions\SetClosingTime;
 use App\Enums\SignupStatus;
 use App\Http\Requests\ChangeCapacityRequest;
+use App\Http\Requests\CloseSignupsRequest;
 use App\Http\Requests\StoreEventRequest;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
 use App\Models\Signup;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 class EventController extends Controller
 {
@@ -23,16 +27,25 @@ class EventController extends Controller
             ->orderBy('date')
             ->orderBy('id')
             ->get()
-            ->partition(fn (Event $event) => $event->isOpen());
+            ->partition(fn (Event $event) => ! $event->isPast());
 
         return EventResource::collection($upcoming->concat($past->reverse()));
     }
 
-    public function store(StoreEventRequest $request): EventResource
+    public function store(StoreEventRequest $request, SetClosingTime $setClosingTime): EventResource
     {
-        $event = Event::create($request->validated());
+        $event = DB::transaction(function () use ($request, $setClosingTime) {
+            $event = Event::create($request->safe()->except('closes_at'));
 
-        return new EventResource($event->loadCount(['confirmed', 'waitlist']));
+            if ($request->validated('closes_at') !== null) {
+                $setClosingTime->handle($event->id, CarbonImmutable::parse($request->validated('closes_at'))->utc());
+            }
+
+            return $event;
+        });
+
+        // The summary is read afresh, so mark it as new again: that is what makes the answer a 201.
+        return tap($this->summary($event->id), fn (EventResource $summary) => $summary->resource->wasRecentlyCreated = true);
     }
 
     public function show(Event $event): EventResource
@@ -60,9 +73,28 @@ class EventController extends Controller
         $moved = $change->handle($event, $request->integer('capacity'));
 
         return response()->json(['data' => [
-            'event' => new EventResource(Event::withCount(['confirmed', 'waitlist'])->findOrFail($event)),
+            'event' => $this->summary($event),
             'promoted_count' => $moved['promoted'],
             'moved_back_count' => $moved['moved_back'],
         ]]);
+    }
+
+    public function close(CloseSignupsRequest $request, int $event, SetClosingTime $setClosingTime): EventResource
+    {
+        $setClosingTime->handle($event, $request->closesAt());
+
+        return $this->summary($event);
+    }
+
+    public function reopen(int $event, SetClosingTime $setClosingTime): EventResource
+    {
+        $setClosingTime->handle($event, null);
+
+        return $this->summary($event);
+    }
+
+    private function summary(int $eventId): EventResource
+    {
+        return new EventResource(Event::withCount(['confirmed', 'waitlist'])->findOrFail($eventId));
     }
 }

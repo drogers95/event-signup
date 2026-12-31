@@ -10,7 +10,7 @@
 1. The brief went to Claude, which wrote the plan: scope, rules, schema, API and build order.
 2. Claude Code built it one step at a time, running tests before committing. The commits are the real ones, unsquashed. Some private notes and a project name were later removed from the documents in earlier commits.
 3. The README was tested on a fresh clone, and the app was tested by hand in Chrome and checked against the brief. Each led to fixes.
-4. CI, a browser test and a load test were added, then the ability to change an event's capacity, which is not in the plan.
+4. CI, a browser test and a load test were added, then changing an event's capacity and closing sign-ups, which are not in the plan.
 
 ## Key prompts
 
@@ -35,6 +35,7 @@ Result: a check against the brief, clearer sign-up and cancel messages, and thes
   - *Only one file talks to the server* (`lib/api-client.ts`), so errors are handled the same way on every screen.
 - **Chose Expo**, for one codebase across browser and phone, and had the plan written before any code.
 - **Decided how capacity should work.** The AI suggested letting it go up, and I chose to include it. I then had it go down too, because a typo could not be undone, and chose who moves back: the last to sign up.
+- **Asked for events to be closable**, now or at a set time, and decided that nobody should be left waiting on a closed event. The AI's first version kept the waitlist going.
 - **Tested it by hand**, which found the "You're in" bug below.
 - **Asked for more checking**: in a real browser, against the original brief, and a final review.
 
@@ -43,12 +44,14 @@ Result: a check against the brief, clearer sign-up and cancel messages, and thes
 **How it was checked**
 
 - With `lockForUpdate()` removed, all 4 concurrency tests at that point failed, 3 runs out of 3. One race confirmed 17 people for 1 place. With it restored, they passed 5 runs out of 5.
-- Browser tests race two people for the last place, and follow one person as the capacity goes up and down.
+- Browser tests race two people for the last place, follow one person as the capacity goes up and down, and watch a page close by itself.
+- Closing times are tested with the same moment written in six time zones.
 - CI follows the README on a clean machine with PHP 8.3 and Docker, then runs every test except the load test.
 
 **What the AI got wrong**
 
 - **Messages.** The news of who was promoted appeared off screen, and the page kept saying "You're in" to someone who had been removed. The tests passed both times. Using the app by hand found them, and tests now cover both.
 - **Tests that proved nothing.** The first tests for changing the capacity still passed with its lock removed. The test now checks that it is the lock itself that waits.
+- **Time zones.** The first version refused a 9pm closing time in New York, because that is the next day in UTC. It was fixed while adding the time to the form, and is now tested.
 - **A benchmark.** The plan said 10,000 sign-ups took 8.9 seconds. Measured, it was 72 through the whole API. Tuning brought it under 50.
 - **The wrong PHP version.** The README promised 8.3, but the packages would not install on it. CI now runs on 8.3.

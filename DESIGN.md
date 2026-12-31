@@ -2,14 +2,14 @@
 
 ## Data model
 
-- `events`: name, date, capacity.
+- `events`: name, date, capacity, `closes_at` (optional, in UTC).
 - `signups`: belongs to one event. Holds name, email, status (`confirmed`, `waitlisted` or `cancelled`), `promoted_at`, `cancelled_at`.
 
 Places left is calculated, never stored, so it cannot drift. The waitlist is ordered by `id`: rows are inserted while the event is locked, so id order is queue order, whereas `created_at` can tie.
 
 ## Key decisions
 
-**1. Lock the event row.** Signing up, cancelling and changing the capacity each lock the event first, with Laravel's `lockForUpdate()`. Requests for one event queue up; other events are unaffected. Cancelling re-reads the sign-up after locking, or two simultaneous cancels would promote two people.
+**1. Lock the event row.** Signing up, cancelling, changing the capacity and closing each lock the event first, with Laravel's `lockForUpdate()`. Requests for one event queue up; other events are unaffected. Cancelling re-reads the sign-up after locking, or two simultaneous cancels would promote two people.
 *Rejected:* counting then inserting with no lock, which oversold in my tests; a stored counter, which does not cover promotion; Redis, another service for something the database already does.
 
 **2. One table with a status.** Promotion is a single update, and nobody can be on both lists.
@@ -21,7 +21,9 @@ Places left is calculated, never stored, so it cannot drift. The waitlist is ord
 **4. Expo, web first.** It is React with TypeScript, and one codebase covers browser and phone.
 *Rejected:* a Vite app, which is simpler but browser only.
 
-**Where the brief was silent.** Capacity can be changed, because people make typos. New places go to the waitlist first. If it drops below the number confirmed, the last to sign up move back to the front of the waitlist, after a warning. Correcting the number puts everyone back where they were. Past events are closed. Smaller choices are in the [README](README.md#smaller-decisions).
+**Where the brief was silent.** Capacity can be changed, because people make typos. New places go to the waitlist first. If it drops below the number confirmed, the last to sign up move back to the front of the waitlist, after a warning. Correcting the number puts everyone back where they were. Smaller choices are in the [README](README.md#smaller-decisions).
+
+**Closing sign-ups.** An organiser can close them now or at a set time. The waitlist ends then too, so nobody is left waiting. This is worked out from the time on each request, so it is exact and no background job can run late. Confirmed people can still cancel, but nobody is promoted. Reopening brings the waitlist back in order.
 
 ## How it would grow
 
@@ -41,6 +43,6 @@ Every run confirmed exactly 500 of 500 places. Next, in order:
 
 **Paid tickets.** A `pending_payment` status holds a place until it expires, and an idempotent payment webhook confirms it. A freed place is offered for a limited time, not confirmed automatically.
 
-**Promotion emails.** A queued job sent after commit, so a rollback never sends one. Lowering the capacity would need one too, for anyone moved back. An outbox table if none may be lost.
+**Promotion emails.** A queued job sent after commit, so a rollback never sends one. Lowering the capacity and closing would need them too, for anyone who loses out. An outbox table if none may be lost.
 
 **Organisers and attendees.** The brief says no login, so today anyone can do anything. Organisers would sign in, with their role checked on the server. Attendees would cancel through a signed link sent by email. Deleting an event would close it and keep its sign-ups, so people can be told.

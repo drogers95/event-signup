@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { createQueryClient } from '@/lib/query-client';
 
+import { availabilityLabel } from '../availability';
 import { EventDetailView } from '../components/event-detail-view';
 import type { EventDetail, Signup } from '../types';
 
@@ -15,7 +16,10 @@ const event: EventDetail = {
   capacity: 2,
   places_left: 1,
   waitlist_count: 0,
+  not_placed_count: 0,
+  closes_at: null,
   is_open: true,
+  is_past: false,
   confirmed: [ana],
   waitlist: [],
 };
@@ -149,9 +153,63 @@ test('lowering it asks first when someone would lose a place', async () => {
   expect(await screen.findByText('Capacity is now 1 place. 1 person moved back to the waitlist.')).toBeTruthy();
 });
 
-test('a closed event has no form and no cancel buttons', async () => {
-  await show({ is_open: false });
+test('a past event has no form and no buttons', async () => {
+  await show({ is_open: false, is_past: true });
 
   expect(screen.queryByLabelText('Email')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+const closed = { is_open: false, closes_at: '2027-01-10T12:00:00Z', waitlist: [], waitlist_count: 0 };
+
+test('closing asks first, says who misses out, and sends no time', async () => {
+  answer(200, { data: { ...event, ...closed } });
+  await show({ waitlist: [{ ...ana, id: 2, status: 'waitlisted' }] });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Close sign-ups' }));
+  expect(screen.getByText(/^1 person on the waitlist will not get a place/)).toBeTruthy();
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Close now' }));
+  expect(fetchMock.mock.calls[0][0]).toMatch(/\/events\/3\/close$/);
+  expect(fetchMock.mock.calls[0][1].body).toBe('{}');
+});
+
+test('a blank closing time is sent as blank, not left out', async () => {
+  answer(422, { message: 'x', errors: { closes_at: ['Enter a closing date and time.'] } });
+  await show();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Set closing time' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save closing time' }));
+
+  expect(await screen.findByText('Enter a closing date and time.')).toBeTruthy();
+  expect(fetchMock.mock.calls[0][1].body).toBe('{"closes_at":""}');
+});
+
+test('once closed there is no sign-up or waitlist, but people can cancel', async () => {
+  await show({ ...closed, not_placed_count: 2 });
+
+  expect(screen.getByText('2 people on the waitlist did not get a place.')).toBeTruthy();
+  expect(screen.queryByLabelText('Email')).toBeNull();
+  expect(screen.queryByText(/^Waitlist/)).toBeNull();
+  expect(screen.getByRole('button', { name: "Cancel Ana's sign-up" })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Reopen sign-ups' })).toBeTruthy();
+});
+
+test('someone waiting when sign-ups close is told they missed out', async () => {
+  const ben: Signup = { id: 9, name: 'Ben', email_masked: 'b***@example.com', status: 'waitlisted' };
+  answer(201, { data: ben });
+  const { rerender } = await show();
+  await signUp('Sign up');
+  await rerender(view({ waitlist: [ben] }));
+  expect(await screen.findByText("You're number 1 on the waitlist.")).toBeTruthy();
+
+  await rerender(view(closed));
+
+  expect(screen.getByText('Sign-ups have closed, and Ben did not get a place.')).toBeTruthy();
+});
+
+test('closed reads the same whether sign-ups were closed or the event is over', () => {
+  expect(availabilityLabel({ ...event, is_open: false, is_past: false })).toBe('Closed');
+  expect(availabilityLabel({ ...event, is_open: false, is_past: true })).toBe('Closed');
 });
