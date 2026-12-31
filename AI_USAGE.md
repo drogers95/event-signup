@@ -2,12 +2,12 @@
 
 ## Tools
 
-- **Claude**, in a separate session, turned my explanation of the brief into a plan, [PLAN.md](PLAN.md).
+- **Claude**, in a separate session, drafted and refined the plan with me: [PLAN.md](PLAN.md).
 - **Claude Code** (Claude Opus 5.6) wrote the code, tests and documents from that plan, ran everything locally, and tested it in Chrome through the Claude extension.
 
 ## Workflow
 
-1. I explained the brief to Claude in a separate session, and asked for a detailed plan using Expo and the structure of a project I led. Claude wrote it: scope, rules, schema, API and build order. I then gave that plan to Claude Code.
+1. I gave the brief to Claude in a separate session, and asked for a detailed plan using Expo and the structure of a project I led. I reviewed the draft and sent it back with the business logic it was missing. Claude returned a new version, which I reviewed, approved and gave to Claude Code.
 2. Claude Code built it one step at a time, running tests before committing. The commits are the real ones, unsquashed. Some private notes and a project name were later removed from the documents in earlier commits.
 3. The README was tested on a fresh clone, and the app was tested by hand in Chrome and checked against the brief. Each led to fixes.
 4. CI, a browser test and a load test were added, then changing an event's capacity and closing sign-ups, which are not in the plan.
@@ -33,7 +33,8 @@ Result: a check against the brief, clearer sign-up and cancel messages, and thes
   - *Screens are kept thin* (`app`), so navigation can change without touching the rules.
   - *Shared parts know nothing about events* (`components/ui`), so they look and behave the same everywhere.
   - *Only one file talks to the server* (`lib/api-client.ts`), so errors are handled the same way on every screen.
-- **Chose Expo**, for one codebase across browser and phone, and had the plan written before any code.
+- **Chose Expo**, for one codebase across browser and phone.
+- **Reviewed and approved the plan** before any code was written, after sending the first draft back with missing business logic.
 - **Decided how capacity should work.** The AI suggested letting it go up, and I chose to include it. I then had it go down too, because a typo could not be undone, and chose who moves back: the last to sign up.
 - **Asked for events to be closable**, now or at a set time, and decided that nobody should be left waiting on a closed event. The AI's first version kept the waitlist going.
 - **Tested it by hand**, which found the "You're in" bug below.
