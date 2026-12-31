@@ -27,12 +27,16 @@ function answer(status: number, body: unknown) {
   fetchMock.mockResolvedValue({ ok: status < 400, status, json: async () => body });
 }
 
-async function show(changes: Partial<EventDetail> = {}) {
-  await render(
+function view(changes: Partial<EventDetail>) {
+  return (
     <QueryClientProvider client={client}>
       <EventDetailView event={{ ...event, ...changes }} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+}
+
+async function show(changes: Partial<EventDetail> = {}) {
+  return render(view(changes));
 }
 
 async function signUp(button: string) {
@@ -62,6 +66,22 @@ test('the message follows the status from the server, not the places shown', asy
   await signUp('Sign up');
 
   expect(await screen.findByText("You're on the waitlist.")).toBeTruthy();
+});
+
+test('the message follows the person as the lists change', async () => {
+  const ben: Signup = { id: 9, name: 'Ben', email_masked: 'b***@example.com', status: 'confirmed' };
+  answer(201, { data: ben });
+  const { rerender } = await show();
+  await signUp('Sign up');
+  await rerender(view({ confirmed: [ana, ben] }));
+  expect(await screen.findByText("You're in, Ben. Your place is confirmed.")).toBeTruthy();
+
+  await rerender(view({ waitlist: [{ ...ben, status: 'waitlisted' }] }));
+  expect(screen.getByText("You're number 1 on the waitlist.")).toBeTruthy();
+
+  await rerender(view({}));
+  expect(screen.getByText('Ben is no longer signed up for this event.')).toBeTruthy();
+  expect(screen.queryByText(/^You're/)).toBeNull();
 });
 
 test('a new attempt clears the message from the last one', async () => {

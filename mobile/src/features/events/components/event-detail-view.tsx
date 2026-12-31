@@ -17,16 +17,19 @@ import { SignupList } from './signup-list';
 type Message = { tone: 'success' | 'warning'; text: string };
 type Result = { title: string; message: string };
 
-function signedUpMessage(signup: Signup, event: EventDetail): Message {
-  // The server decides the status: the last place may have gone while the person was typing.
-  // The lists are newer still, as someone can move either way while this is on screen.
+/** `before` is the event as it was when the form was sent. */
+function signedUpMessage(signup: Signup, event: EventDetail, before: EventDetail | null): Message {
   const position = event.waitlist.findIndex((waiting) => waiting.id === signup.id) + 1;
   if (position > 0) return { tone: 'warning', text: `You're number ${position} on the waitlist.` };
 
-  const confirmed = signup.status === 'confirmed' || event.confirmed.some((person) => person.id === signup.id);
-  return confirmed
-    ? { tone: 'success', text: `You're in, ${signup.name}. Your place is confirmed.` }
-    : { tone: 'warning', text: "You're on the waitlist." };
+  const isIn: Message = { tone: 'success', text: `You're in, ${signup.name}. Your place is confirmed.` };
+  if (event.confirmed.some((person) => person.id === signup.id)) return isIn;
+
+  // On neither list. If the lists have been refreshed since, the person has been removed.
+  if (event !== before) return { tone: 'warning', text: `${signup.name} is no longer signed up for this event.` };
+
+  // Otherwise the refresh failed, and the server's answer is the newest thing we know.
+  return signup.status === 'confirmed' ? isIn : { tone: 'warning', text: "You're on the waitlist." };
 }
 
 function cancelledResult({ cancelled, promoted }: CancelResult): Result {
@@ -39,11 +42,12 @@ function cancelledResult({ cancelled, promoted }: CancelResult): Result {
 
 export function EventDetailView({ event }: { event: EventDetail }) {
   const [signedUp, setSignedUp] = useState<Signup | null>(null);
+  const [beforeSignUp, setBeforeSignUp] = useState<EventDetail | null>(null);
   const [toCancel, setToCancel] = useState<Signup | null>(null);
   const [cancelResult, setCancelResult] = useState<Result | null>(null);
   const cancelSignup = useCancelSignup();
 
-  const message = signedUp ? signedUpMessage(signedUp, event) : null;
+  const message = signedUp ? signedUpMessage(signedUp, event, beforeSignUp) : null;
 
   const confirmCancel = () => {
     if (!toCancel || cancelSignup.isPending) return;
@@ -78,7 +82,14 @@ export function EventDetailView({ event }: { event: EventDetail }) {
       {event.is_open ? <ChangeCapacityForm event={event} /> : null}
 
       {event.is_open ? (
-        <SignUpForm event={event} onSubmit={() => setSignedUp(null)} onSignedUp={setSignedUp} />
+        <SignUpForm
+          event={event}
+          onSubmit={() => {
+            setSignedUp(null);
+            setBeforeSignUp(event);
+          }}
+          onSignedUp={setSignedUp}
+        />
       ) : (
         <ThemedText>This event has already taken place, so the lists can no longer change.</ThemedText>
       )}

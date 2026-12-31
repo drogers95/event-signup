@@ -97,3 +97,37 @@ test('changing the capacity moves people both ways, in order', async ({ page, re
     await expect(page.getByText(waiting)).toBeVisible();
   }
 });
+
+test('the last to sign up follows the capacity up and down, and sees it', async ({ page, request }) => {
+  const created = await request.post(`${API_URL}/events`, {
+    data: { name: `Follow ${Date.now()}`, date: '2099-01-01', capacity: 2 },
+  });
+  const { data: event } = await created.json();
+  for (const name of ['Ana', 'Ben', 'Chloe']) {
+    await request.post(`${API_URL}/events/${event.id}/signups`, {
+      data: { name, email: `${name.toLowerCase()}@example.com` },
+    });
+  }
+  await page.goto(`/events/${event.id}`);
+  const changeTo = async (capacity: string) => {
+    await page.getByRole('button', { name: 'Change capacity' }).click();
+    await page.getByLabel('New number of places').fill(capacity);
+    await page.getByRole('button', { name: 'Save capacity' }).click();
+  };
+
+  await signUp(page, 'John');
+  await expect(page.getByText("You're number 2 on the waitlist.")).toBeVisible();
+
+  await changeTo('10');
+  await expect(page.getByText("You're in, John. Your place is confirmed.")).toBeVisible();
+
+  await changeTo('2');
+  await page.getByRole('button', { name: 'Reduce capacity' }).click();
+  await expect(page.getByText("You're number 2 on the waitlist.")).toBeVisible();
+  await expect(page.getByText('2. John')).toBeVisible();
+
+  // Someone else cancels John. The page finds out by itself.
+  const { data: latest } = await (await request.get(`${API_URL}/events/${event.id}`)).json();
+  await request.post(`${API_URL}/signups/${latest.waitlist[1].id}/cancel`);
+  await expect(page.getByText('John is no longer signed up for this event.')).toBeVisible();
+});
