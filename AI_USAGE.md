@@ -30,7 +30,12 @@ Result: a check against the brief, clearer sign-up and cancel messages, and thes
 
 ## What I did myself
 
-- Chose Expo, and an existing React app's structure as the model.
+- **Designed the client's structure**, based on a project I led. I chose it because:
+  - *Everything about a feature is in one folder* (`features/events`): its components, types and API calls. A change stays in one place, and a new feature is a new folder.
+  - *Screens are kept thin* (`app`). They choose what to show, and the feature decides how it works, so navigation can change without touching the rules.
+  - *Shared parts know nothing about events* (`components/ui`), so buttons, fields and dialogs look and behave the same everywhere.
+  - *Only one file talks to the server* (`lib/api-client.ts`), so errors are handled the same way on every screen.
+- **Chose Expo**, for one codebase across browser and phone.
 - Had the plan written before any code, then directed the build from it.
 - Decided that a fixed capacity was a gap worth closing, and asked for it to be built.
 - Asked for testing in a real browser, a check against the original brief, and a final review, rather than relying on automated tests.
