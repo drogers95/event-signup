@@ -10,7 +10,7 @@ import { formatEventDate } from '@/lib/format-date';
 import { availabilityLabel } from '../availability';
 import { useCancelSignup } from '../queries';
 import type { CancelResult, EventDetail, Signup } from '../types';
-import { RaiseCapacityForm } from './raise-capacity-form';
+import { ChangeCapacityForm } from './change-capacity-form';
 import { SignUpForm } from './sign-up-form';
 import { SignupList } from './signup-list';
 
@@ -19,15 +19,14 @@ type Result = { title: string; message: string };
 
 function signedUpMessage(signup: Signup, event: EventDetail): Message {
   // The server decides the status: the last place may have gone while the person was typing.
-  // Someone on the waitlist may also be promoted while this message is on screen.
-  if (signup.status === 'confirmed' || event.confirmed.some((person) => person.id === signup.id)) {
-    return { tone: 'success', text: `You're in, ${signup.name}. Your place is confirmed.` };
-  }
+  // The lists are newer still, as someone can move either way while this is on screen.
   const position = event.waitlist.findIndex((waiting) => waiting.id === signup.id) + 1;
-  return {
-    tone: 'warning',
-    text: position > 0 ? `You're number ${position} on the waitlist.` : "You're on the waitlist.",
-  };
+  if (position > 0) return { tone: 'warning', text: `You're number ${position} on the waitlist.` };
+
+  const confirmed = signup.status === 'confirmed' || event.confirmed.some((person) => person.id === signup.id);
+  return confirmed
+    ? { tone: 'success', text: `You're in, ${signup.name}. Your place is confirmed.` }
+    : { tone: 'warning', text: "You're on the waitlist." };
 }
 
 function cancelledResult({ cancelled, promoted }: CancelResult): Result {
@@ -76,7 +75,7 @@ export function EventDetailView({ event }: { event: EventDetail }) {
         </ThemedText>
       </View>
 
-      {event.is_open ? <RaiseCapacityForm eventId={event.id} /> : null}
+      {event.is_open ? <ChangeCapacityForm event={event} /> : null}
 
       {event.is_open ? (
         <SignUpForm event={event} onSubmit={() => setSignedUp(null)} onSignedUp={setSignedUp} />

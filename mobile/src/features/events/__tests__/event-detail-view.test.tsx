@@ -102,15 +102,31 @@ test('cancelling asks first, then says who was promoted', async () => {
   expect(screen.queryByText('Sign-up cancelled')).toBeNull();
 });
 
+async function changeCapacity(capacity: string) {
+  await fireEvent.press(screen.getByRole('button', { name: 'Change capacity' }));
+  await fireEvent.changeText(screen.getByLabelText('New number of places'), capacity);
+  await fireEvent.press(screen.getByRole('button', { name: 'Save capacity' }));
+}
+
 test('raising the capacity says how many people got a place', async () => {
-  answer(200, { data: { event: { ...event, capacity: 5 }, promoted_count: 2 } });
+  answer(200, { data: { event: { ...event, capacity: 5 }, promoted_count: 2, moved_back_count: 0 } });
   await show();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Add places' }));
-  await fireEvent.changeText(screen.getByLabelText('New number of places'), '5');
-  await fireEvent.press(screen.getByRole('button', { name: 'Save places' }));
+  await changeCapacity('5');
 
-  expect(await screen.findByText('There are now 5 places. 2 people moved off the waitlist.')).toBeTruthy();
+  expect(await screen.findByText('Capacity is now 5 places. 2 people moved off the waitlist.')).toBeTruthy();
+});
+
+test('lowering it asks first when someone would lose a place', async () => {
+  answer(200, { data: { event: { ...event, capacity: 1 }, promoted_count: 0, moved_back_count: 1 } });
+  await show({ confirmed: [ana, { ...ana, id: 2, name: 'Ben' }], places_left: 0 });
+
+  await changeCapacity('1');
+  expect(screen.getByText(/^1 person will lose a confirmed place/)).toBeTruthy();
+  expect(fetchMock).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reduce capacity' }));
+
+  expect(await screen.findByText('Capacity is now 1 place. 1 person moved back to the waitlist.')).toBeTruthy();
 });
 
 test('a closed event has no form and no cancel buttons', async () => {

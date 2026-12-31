@@ -1,6 +1,6 @@
 # Event sign-up with a waitlist
 
-Create events with a limited number of places. People sign up with a name and email. When an event is full they join a waitlist, and the first in line gets a place when someone cancels or the organiser adds more.
+Create events with a limited number of places. People sign up with a name and email. When an event is full they join a waitlist, and the first in line gets a place when someone cancels or the organiser adds more places.
 
 Laravel 13 API, PostgreSQL 17, and an Expo (React Native, TypeScript) client. **The browser is the main target; no simulator is needed.**
 
@@ -44,14 +44,14 @@ Open **http://localhost:8082**. Stop with `./dev down`, and put the demo data ba
 
 1. Open **React Native Workshop**, which has one place left, in two windows. Sign up in both: one is confirmed, the other is waitlisted.
 2. Cancel the confirmed person. The first person waiting is promoted, and the other window catches up within 10 seconds.
-3. Open **Founders Breakfast**, which has three people waiting. Choose **Add places** and enter 5: the first two waiting are confirmed.
+3. Open **Founders Breakfast**, which has three people waiting. Choose **Change capacity** and enter 5: the first two waiting are confirmed. Change it back to 3, and the same two return to the front of the waitlist.
 4. Open **Winter Social** to see a closed event.
 
 ## How it is organised, and why
 
 | Where | What | Why |
 |---|---|---|
-| `backend/app/Actions` | Signing up, cancelling and raising the capacity, one class each | The rules that must never break sit in three short files, and can be tested without HTTP |
+| `backend/app/Actions` | Signing up, cancelling and changing the capacity, one class each | The rules that must never break sit in three short files, and can be tested without HTTP |
 | `backend/app/Http` | Requests, controllers, resources | Laravel's standard split: validate, act, shape the JSON. Resources are also where emails are masked |
 | `mobile/src/app` | Routes only | Expo Router turns every file here into a screen, so other code stays out |
 | `mobile/src/features/events` | Components, types and API hooks | Everything about events is in one place |
@@ -71,7 +71,7 @@ An open event page refreshes every 10 seconds. That is enough to see the waitlis
 | `GET /api/events` | | 200, upcoming first | |
 | `POST /api/events` | `name`, `date`, `capacity` | 201 | 422 |
 | `GET /api/events/{id}` | | 200, with `confirmed` and `waitlist` | 404 |
-| `POST /api/events/{id}/raise-capacity` | `capacity`, the new total | 200, with `promoted_count` | 404, 409, 422 |
+| `PUT /api/events/{id}/capacity` | `capacity`, the new total | 200, with `promoted_count` and `moved_back_count` | 404, 409, 422 |
 | `POST /api/events/{id}/signups` | `name`, `email` | 201, and `status` says which list | 404, 409, 422 |
 | `POST /api/signups/{id}/cancel` | | 200, with who was `promoted` | 404, 409 |
 
@@ -101,14 +101,14 @@ cd mobile && npm run typecheck && npm run lint && npm test
 Most tests are on the backend, because that is where a mistake would oversell an event.
 
 - `tests/Feature` covers the rules and every endpoint.
-- `tests/Concurrency` starts 20 real PHP processes at the same moment to sign up, cancel or raise the capacity. A single-process test cannot show a race. These tests fail if the lock is removed.
+- `tests/Concurrency` starts 20 real PHP processes at the same moment to sign up, cancel or change the capacity. A single-process test cannot show a race. These tests fail if the lock is removed.
 - The client tests check that messages follow the server's answer, not what the page showed before.
 
 Backend tests use the separate `events_test` database.
 
 ### In a browser
 
-With the app running, `./dev e2e` has two people race for the last place in separate windows, then the winner cancels. It also adds places to a full event. It uses a short window and checks that each message is on screen, because an earlier version showed one where nobody would see it. Natively: `cd e2e && npm ci && npx playwright install chromium && npx playwright test`.
+With the app running, `./dev e2e` has two people race for the last place in separate windows, then the winner cancels. It also changes an event's capacity up and down. It uses a short window and checks that each message is on screen, because an earlier version showed one where nobody would see it. Natively: `cd e2e && npm ci && npx playwright install chromium && npx playwright test`.
 
 ### Under load
 
@@ -126,8 +126,8 @@ On the same Wi-Fi, run `./dev up --lan` and open the address it prints. Natively
 
 ## Not included
 
-- Login, real emails, editing or deleting events, lowering capacity, and pagination were left out on purpose.
+- Login, real emails, editing an event's name or date, deleting events, and pagination were left out on purpose.
 - The app has been tested in a browser, including at phone width. It has not been run as a native iOS or Android app.
-- The brief says no login, so anyone can create events, add places and cancel a sign-up. [DESIGN.md](DESIGN.md#how-it-would-grow) explains how organiser and attendee roles would work.
+- The brief says no login, so anyone can create events, change their capacity and cancel a sign-up. [DESIGN.md](DESIGN.md#how-it-would-grow) explains how organiser and attendee roles would work.
 
 See [DESIGN.md](DESIGN.md) for the main decisions, [AI_USAGE.md](AI_USAGE.md) for how AI was used, and [PLAN.md](PLAN.md) for the original plan. Where they differ, the code and `DESIGN.md` are right.

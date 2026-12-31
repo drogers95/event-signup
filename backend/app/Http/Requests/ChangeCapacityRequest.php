@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class RaiseCapacityRequest extends FormRequest
+class ChangeCapacityRequest extends FormRequest
 {
     /** @return array<string, list<string>> */
     public function rules(): array

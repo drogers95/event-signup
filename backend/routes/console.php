@@ -1,12 +1,11 @@
 <?php
 
 use App\Actions\CancelSignup;
-use App\Actions\RaiseCapacity;
+use App\Actions\ChangeCapacity;
 use App\Actions\SignUpForEvent;
 use App\Models\Signup;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 // Used by tests/Concurrency/RaceTest.php, which starts many of these at once.
 // Each process boots, connects, then waits for the same moment before acting.
@@ -20,13 +19,9 @@ if (app()->environment('testing')) {
 
         if ($signup) {
             app(CancelSignup::class)->handle($signup);
-        } elseif ($action === 'raise') {
+        } elseif ($action === 'capacity') {
             // Each runner asks for a different number, from 10 up.
-            try {
-                app(RaiseCapacity::class)->handle((int) $this->argument('id'), 10 + (int) $this->argument('runner'));
-            } catch (ValidationException) {
-                // Someone else had already raised it further, which is a correct outcome.
-            }
+            app(ChangeCapacity::class)->handle((int) $this->argument('id'), 10 + (int) $this->argument('runner'));
         } else {
             $runner = $this->argument('runner');
             app(SignUpForEvent::class)->handle((int) $this->argument('id'), "Runner $runner", "runner$runner@example.com");

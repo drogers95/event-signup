@@ -12,7 +12,7 @@
 3. A fresh clone was set up from the README and tested from an empty database.
 4. Claude Code tested the app by hand in Chrome, then checked it against the original brief. Both led to fixes.
 5. A final review of the code and documents found the PHP version problem below, and added the CI check. A browser test and a load test followed.
-6. Raising an event's capacity was added last. It is not in the plan.
+6. Changing an event's capacity was added last. It is not in the plan.
 
 ## Key prompts
 
@@ -37,7 +37,7 @@ Result: a check against the brief, clearer sign-up and cancel messages, and thes
   - *Only one file talks to the server* (`lib/api-client.ts`), so errors are handled the same way on every screen.
 - **Chose Expo**, for one codebase across browser and phone.
 - Had the plan written before any code, then directed the build from it.
-- Decided that a fixed capacity was a gap worth closing, and asked for it to be built.
+- Decided that a fixed capacity was a gap worth closing. The AI first allowed it only to go up. I had that changed, because a typo could not be undone, and chose who moves back: the last to sign up.
 - Asked for testing in a real browser, a check against the original brief, and a final review, rather than relying on automated tests.
 
 ## Verification
@@ -53,5 +53,5 @@ Result: a check against the brief, clearer sign-up and cancel messages, and thes
 
 - **A benchmark.** The plan said 10,000 sign-ups took 8.9 seconds. Measured on this machine it was about 36, and 72 through the whole API. That led to tuning, which brought it under 50.
 - **Messages nobody would see.** After a cancellation, the news of who was promoted appeared off screen at the top of the page. Automated tests passed because the text existed. Testing by hand caught it. A browser test now checks that messages are on screen, and it fails on the old code.
-- **Tests that proved nothing.** The first tests for raising the capacity still passed with its lock removed. New ones fail without it: twenty raises that should end on 29 places ended on 11.
+- **Tests that proved nothing.** The first tests for changing the capacity still passed with its lock removed. The test now checks that it is the lock itself that waits, and fails without it.
 - **The wrong PHP version.** The README promised PHP 8.3, but the packages were locked on 8.4 and would not install on 8.3. The final review caught it, and CI now runs on 8.3.

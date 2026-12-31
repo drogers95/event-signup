@@ -9,7 +9,7 @@ Places left is calculated, never stored, so it cannot drift. The waitlist is ord
 
 ## Key decisions
 
-**1. Lock the event row.** Signing up, cancelling and raising the capacity each lock the event first, with Laravel's `lockForUpdate()`. Requests for one event queue up; other events are unaffected. Cancelling re-reads the sign-up after locking, or two simultaneous cancels would promote two people.
+**1. Lock the event row.** Signing up, cancelling and changing the capacity each lock the event first, with Laravel's `lockForUpdate()`. Requests for one event queue up; other events are unaffected. Cancelling re-reads the sign-up after locking, or two simultaneous cancels would promote two people.
 *Rejected:* counting then inserting with no lock, which oversold in my tests; a stored counter, which does not cover promotion; Redis, another service for something the database already does.
 
 **2. One table with a status.** Promotion is a single update, and nobody can be on both lists.
@@ -21,7 +21,7 @@ Places left is calculated, never stored, so it cannot drift. The waitlist is ord
 **4. Expo, web first.** It is React with TypeScript, and one codebase covers browser and phone.
 *Rejected:* a Vite app, which is simpler but browser only.
 
-**Where the brief was silent.** Capacity can be raised but not lowered, which could take a confirmed place away; new places go to the waitlist first. Past events are closed. Smaller choices are in the [README](README.md#smaller-decisions).
+**Where the brief was silent.** Capacity can be changed, because people make typos. New places go to the waitlist first. If it drops below the number confirmed, the last to sign up move back to the front of the waitlist, after a warning. Correcting the number puts everyone back where they were. Past events are closed. Smaller choices are in the [README](README.md#smaller-decisions).
 
 ## How it would grow
 

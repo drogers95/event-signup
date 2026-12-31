@@ -49,23 +49,25 @@ class RaceTest extends TestCase
         Signup::factory()->for($event)->waitlisted()->count(5)->create();
 
         // Raised to 10 places while 19 more people sign up.
-        $this->race(['raise', ...array_fill(0, self::RUNNERS - 1, 'sign-up')], $event->id);
+        $this->race(['capacity', ...array_fill(0, self::RUNNERS - 1, 'sign-up')], $event->id);
 
         $this->assertSame(10, $event->confirmed()->count());
         $this->assertSame(15, $event->waitlist()->count());
         $this->assertLessThan($event->waitlist()->min('id'), $event->confirmed()->max('id'));
     }
 
-    public function test_the_highest_of_twenty_raises_at_once_wins(): void
+    public function test_changing_the_capacity_twenty_times_at_once_keeps_the_lists_right(): void
     {
-        $event = Event::factory()->create(['capacity' => 1]);
-        Signup::factory()->for($event)->waitlisted()->count(40)->create();
+        $event = Event::factory()->create(['capacity' => 40]);
+        Signup::factory()->for($event)->count(40)->create();
 
-        // They ask for 10, 11, 12 and so on, up to 29.
-        $this->race(array_fill(0, self::RUNNERS, 'raise'), $event->id);
+        // They ask for 10, 11, 12 and so on, up to 29. Whichever comes last wins, moving
+        // people back or promoting them again as the number goes down and up.
+        $this->race(array_fill(0, self::RUNNERS, 'capacity'), $event->id);
 
-        $this->assertSame(29, $event->fresh()->capacity);
-        $this->assertSame(29, $event->confirmed()->count());
+        $this->assertSame($event->fresh()->capacity, $event->confirmed()->count());
+        $this->assertSame(40, $event->confirmed()->count() + $event->waitlist()->count());
+        $this->assertLessThan($event->waitlist()->min('id'), $event->confirmed()->max('id'));
     }
 
     /** @param list<string> $actions one for each process */

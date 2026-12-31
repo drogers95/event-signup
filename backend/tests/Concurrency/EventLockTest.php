@@ -3,7 +3,7 @@
 namespace Tests\Concurrency;
 
 use App\Actions\CancelSignup;
-use App\Actions\RaiseCapacity;
+use App\Actions\ChangeCapacity;
 use App\Actions\SignUpForEvent;
 use App\Models\Event;
 use App\Models\Signup;
@@ -40,13 +40,13 @@ class EventLockTest extends TestCase
         );
     }
 
-    public function test_raising_the_capacity_waits_for_the_event_lock(): void
+    public function test_changing_the_capacity_waits_for_the_event_lock(): void
     {
         $event = Event::factory()->create(['capacity' => 5]);
 
         $this->assertWaitsForEventLock(
             $event,
-            fn () => app(RaiseCapacity::class)->handle($event->id, 6),
+            fn () => app(ChangeCapacity::class)->handle($event->id, 6),
         );
     }
 

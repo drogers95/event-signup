@@ -4,11 +4,11 @@ import { apiRequest } from '@/lib/api-client';
 
 import type {
   CancelResult,
+  ChangeCapacityInput,
+  ChangeCapacityResult,
   CreateEventInput,
   EventDetail,
   EventSummary,
-  RaiseCapacityInput,
-  RaiseCapacityResult,
   Signup,
   SignUpInput,
 } from './types';
@@ -55,10 +55,10 @@ export function useSignUp(eventId: number) {
   });
 }
 
-export function useRaiseCapacity(eventId: number) {
+export function useChangeCapacity(eventId: number) {
   return useMutation({
-    mutationFn: (body: RaiseCapacityInput) =>
-      apiRequest<RaiseCapacityResult>(`/events/${eventId}/raise-capacity`, { method: 'POST', body }),
+    mutationFn: (body: ChangeCapacityInput) =>
+      apiRequest<ChangeCapacityResult>(`/events/${eventId}/capacity`, { method: 'PUT', body }),
     onSettled: useRefreshEvents(),
   });
 }

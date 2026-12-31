@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-type RequestOptions = { method?: 'GET' | 'POST'; body?: unknown };
+type RequestOptions = { method?: 'GET' | 'POST' | 'PUT'; body?: unknown };
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   let response: Response;

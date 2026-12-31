@@ -68,9 +68,9 @@ test('an organiser creates an event, and a repeated email is refused', async ({ 
   await expect(page.getByText("You're in, Ana. Your place is confirmed.")).toBeHidden();
 });
 
-test('new places go to the people waiting, in order', async ({ page, request }) => {
+test('changing the capacity moves people both ways, in order', async ({ page, request }) => {
   const created = await request.post(`${API_URL}/events`, {
-    data: { name: `Bigger ${Date.now()}`, date: '2099-01-01', capacity: 1 },
+    data: { name: `Resized ${Date.now()}`, date: '2099-01-01', capacity: 1 },
   });
   const { data: event } = await created.json();
   for (const name of ['Ana', 'Ben', 'Chloe', 'Dev']) {
@@ -79,15 +79,21 @@ test('new places go to the people waiting, in order', async ({ page, request }) 
     });
   }
   await page.goto(`/events/${event.id}`);
-  await page.getByRole('button', { name: 'Add places' }).click();
+  const changeTo = async (capacity: string) => {
+    await page.getByRole('button', { name: 'Change capacity' }).click();
+    await page.getByLabel('New number of places').fill(capacity);
+    await page.getByRole('button', { name: 'Save capacity' }).click();
+  };
 
-  await page.getByLabel('New number of places').fill('1');
-  await page.getByRole('button', { name: 'Save places' }).click();
-  await expect(page.getByText('Enter a number higher than 1.')).toBeInViewport();
-
-  await page.getByLabel('New number of places').fill('3');
-  await page.getByRole('button', { name: 'Save places' }).click();
-  await expect(page.getByText('There are now 3 places. 2 people moved off the waitlist.')).toBeInViewport();
-  await expect(page.getByText('Confirmed (3)')).toBeVisible();
+  await changeTo('3');
+  await expect(page.getByText('Capacity is now 3 places. 2 people moved off the waitlist.')).toBeInViewport();
   await expect(page.getByText('1. Dev')).toBeVisible();
+
+  await changeTo('1');
+  await expect(page.getByText(/^2 people will lose a confirmed place/)).toBeInViewport();
+  await page.getByRole('button', { name: 'Reduce capacity' }).click();
+  await expect(page.getByText('Capacity is now 1 place. 2 people moved back to the waitlist.')).toBeInViewport();
+  for (const waiting of ['1. Ben', '2. Chloe', '3. Dev']) {
+    await expect(page.getByText(waiting)).toBeVisible();
+  }
 });
