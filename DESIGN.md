@@ -18,8 +18,8 @@ Places left is calculated, never stored, so it cannot drift. The waitlist is ord
 **3. Keep cancelled rows.** Signing up again creates a new row at the back of the queue. A partial unique index allows one active sign-up per email per event, even if the code is wrong.
 *Rejected:* deleting rows, which loses the history.
 
-**4. Expo, web first.** It is React with TypeScript, and one codebase covers browser and phone.
-*Rejected:* a Vite app, which is simpler but browser only.
+**4. Expo, web first.** It is React with TypeScript, and one codebase can go to web, mobile or both. I treated this as a real product, where that choice is cheap now and costly later. I have also led a project with it.
+*Rejected:* a Vite app, which is simpler and enough for a small app, but browser only.
 
 **Where the brief was silent.** Capacity can be changed, because people make typos. New places go to the waitlist first. If it drops below the number confirmed, the last to sign up move back to the front of the waitlist, after a warning. Correcting the number puts everyone back where they were. Smaller choices are in the [README](README.md#smaller-decisions).
 
