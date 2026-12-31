@@ -41,6 +41,6 @@ Every run confirmed exactly 500 of 500 places. Next, in order:
 
 **Paid tickets.** A `pending_payment` status holds a place until it expires, and an idempotent payment webhook confirms it. A freed place is offered for a limited time, not confirmed automatically.
 
-**Promotion emails.** A queued job sent after commit, so a rollback never sends one. An outbox table if none may be lost.
+**Promotion emails.** A queued job sent after commit, so a rollback never sends one. Lowering the capacity would need one too, for anyone moved back. An outbox table if none may be lost.
 
 **Organisers and attendees.** The brief says no login, so today anyone can do anything. Organisers would sign in, with their role checked on the server. Attendees would cancel through a signed link sent by email. Deleting an event would close it and keep its sign-ups, so people can be told.

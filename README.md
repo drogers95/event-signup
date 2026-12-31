@@ -80,6 +80,7 @@ An open event page refreshes every 10 seconds. That is enough to see the waitlis
 ### Smaller decisions
 
 - **Dates have no time**, as the brief says only "a date". "Today" is decided in UTC.
+- **Lowering the capacity asks first** if anyone would lose a confirmed place. The page works out how many, but the server decides who moves.
 - **Emails are masked**, because the page is public.
 - **Cancelling twice succeeds and does nothing**, so a double tap cannot promote two people.
 - **PostgreSQL, not SQLite**, where `lockForUpdate()` has no effect.
@@ -108,7 +109,7 @@ Backend tests use the separate `events_test` database.
 
 ### In a browser
 
-With the app running, `./dev e2e` has two people race for the last place in separate windows, then the winner cancels. It also changes an event's capacity up and down. It uses a short window and checks that each message is on screen, because an earlier version showed one where nobody would see it. Natively: `cd e2e && npm ci && npx playwright install chromium && npx playwright test`.
+With the app running, `./dev e2e` has two people race for the last place in separate windows, then the winner cancels. It also changes an event's capacity up and down, and follows one person as they move between the lists. It uses a short window and checks that each message is on screen, because an earlier version showed one where nobody would see it. Natively: `cd e2e && npm ci && npx playwright install chromium && npx playwright test`.
 
 ### Under load
 
