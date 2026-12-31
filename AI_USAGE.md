@@ -2,12 +2,12 @@
 
 ## Tools
 
-- **Claude** turned the brief into a plan, [PLAN.md](PLAN.md).
+- **Claude**, in a separate session, turned my explanation of the brief into a plan, [PLAN.md](PLAN.md).
 - **Claude Code** (Claude Opus 5.6) wrote the code, tests and documents from that plan, ran everything locally, and tested it in Chrome through the Claude extension.
 
 ## Workflow
 
-1. The brief went to Claude, which wrote the plan: scope, rules, schema, API and build order.
+1. I explained the brief to Claude in a separate session, and asked for a detailed plan using Expo and the structure of a project I led. Claude wrote it: scope, rules, schema, API and build order. I then gave that plan to Claude Code.
 2. Claude Code built it one step at a time, running tests before committing. The commits are the real ones, unsquashed. Some private notes and a project name were later removed from the documents in earlier commits.
 3. The README was tested on a fresh clone, and the app was tested by hand in Chrome and checked against the brief. Each led to fixes.
 4. CI, a browser test and a load test were added, then changing an event's capacity and closing sign-ups, which are not in the plan.
